@@ -181,6 +181,37 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   owned one like a `String` is MOVED, so the template's field is unusable afterwards unless you
   gave your own value.
 
+## Enums: one choice out of a fixed list
+
+- A struct is AND: every field, every time (leaving one out is `E0063: missing field`).
+  An enum is OR: exactly one variant at a time.
+
+  | | `struct` | `enum` |
+  |---|----------|--------|
+  | holds | all its fields at once | exactly one variant |
+  | reads as | volts and amps | Resize or Move or Quit |
+
+- A variant can carry data in the three struct shapes: none (`Quit`), by position
+  (`Echo(String)`, `ChangeColor(u8, u8, u8)`), or named (`Resize { width: u64, height: u64 }`).
+  Copy the shape `main` uses to make it, with each value replaced by its type.
+- Pick one with `Type::Variant`; a name not in the list is `E0599: no variant ... found`.
+- `#[derive(Debug)]` lets `{:?}` print it; `{}` does not work on an enum.
+- Use a struct when the thing always has all its parts, an enum when it is one of several
+  kinds.
+- Rust's enum is a "sum type" (one of several shapes); a struct is a "product type" (all of
+  its fields). Compared with other languages:
+
+  | Language | What "enum" means | Data per choice? | Every case checked? |
+  |----------|-------------------|------------------|---------------------|
+  | TypeScript `enum` | named constants (`Red = 0`) | no | no |
+  | TypeScript union (`{ kind: "fault"; code: number } \| ...`) | not called enum | yes | only with a `never` check |
+  | Go | no enum: `iota` constants, or an interface plus one struct per kind | interface only | no |
+  | Rust `enum` | one of several shapes | yes | yes: `match` fails with `E0004` |
+
+- `match` takes one arm per variant: `Event::Fault(code) => ...`. The pattern has the shape
+  that makes the value, with NEW variable names where the data goes. Missing a variant fails
+  with `E0004: non-exhaustive patterns`.
+
 ## Text: `&str` vs `String`
 
 - `"text"` is a `&str`: borrowed text in the program (16 bytes: address + length). A `String`
@@ -190,7 +221,32 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - A text literal is always a `&str` (it does not adapt the way `8` does), and a number is free
   to make while a `String` has to allocate and copy, which is why Rust makes you write it.
 - A `String` can grow (`push_str`); a `&str` cannot (`no method named push_str`).
-- A function that only reads text takes `&str`, and accepts a literal or a `&String`.
+- A function that only reads text takes `&str`, and accepts a literal or a `&String`
+  (`f(&word)`): Rust turns `&String` into `&str` for you (deref coercion, Book 15.2).
+- A reading function never changes the original; its result comes back as a NEW value:
+  `let loud = shout(&word);` leaves `word` as `green` and gives `loud` = `GREEN`.
+
+  | Parameter | Changes the caller's value? | Result comes back as |
+  |-----------|-----------------------------|----------------------|
+  | `&str` / `&T` | no, read only | a new return value |
+  | `&mut String` / `&mut T` | yes, in place | often nothing; the original IS the result |
+
+- Which one to use, by the job (parameters: Book 4.3, established; fields and returns follow
+  from ownership):
+
+  | Where | Use | Why |
+  |-------|-----|-----|
+  | function PARAMETER that only reads | `&str` | takes a literal, a `&String` or a slice; a `String` parameter would refuse a literal and take ownership |
+  | struct FIELD that keeps the text | `String` | the struct owns it; a `&str` field fails with `E0106: missing lifetime specifier` until lifetimes (Module 4) |
+  | RETURN, text built inside the function | `String` | new text has to be owned by whoever receives it |
+  | RETURN, a piece of an input | `&str` | a view into the input, nothing copied (`trim`, `&s[0..1]`) |
+
+- Deciding a value's type by eye (`strings4`): does the expression MAKE new text (`to_string`,
+  `String::from`, `to_owned`, `format!`, `replace`, `to_lowercase`) or POINT at existing text
+  (a literal, `.trim()`, `&s[a..b]`)? New is `String`, pointing is `&str`, and `.into()` is
+  whichever the receiver asks for. Do not pick by length or content: the type is fixed when
+  compiling.
+- Default: take `&str`, store `String`, return `String` when you built it.
 
 ## Methods: what `self` means
 
