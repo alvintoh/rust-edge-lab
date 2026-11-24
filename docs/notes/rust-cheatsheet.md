@@ -221,9 +221,45 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   | Go | no enum: `iota` constants, or an interface plus one struct per kind | interface only | no |
   | Rust `enum` | one of several shapes | yes | yes: `match` fails with `E0004` |
 
-- `match` takes one arm per variant: `Event::Fault(code) => ...`. The pattern has the shape
-  that makes the value, with NEW variable names where the data goes. Missing a variant fails
-  with `E0004: non-exhaustive patterns`.
+## `match`: pick one arm
+
+- `match` looks at a value and runs exactly ONE arm, the first whose pattern fits. In a loop it
+  chooses again for every item.
+- An arm is `pattern => result,`. For an enum the pattern has the shape that makes the value,
+  with NEW variable names where the data goes: `Event::Fault(code) => ...` unpacks the `u16`
+  into `code`; `Event::Reading { volts, amps } => ...` unpacks named fields.
+- It must cover EVERY case: a missing variant fails with `E0004: non-exhaustive patterns`.
+  For numbers or text, finish with `_ => ...` to catch the rest.
+- `match` is an expression: it produces a value, so `let result = match op { ... };` works. An
+  arm's last line has no `;` (the last-expression rule), and EVERY arm must give the same type
+  (`E0308: match arms have incompatible types`).
+- A typical shape (`quiz2`): `for (text, cmd) in input { let r = match cmd { A => ..., B(n) => ... };
+  out.push(r); }`.
+- Methods that return `&str` (like `trim`) need `.to_string()` in an arm whose siblings return
+  `String`, so the types agree.
+
+## `Option`: a value that may be missing
+
+- `Option<T>` is an enum with two variants: `Some(value)` (a value is there) and `None`
+  (nothing). A function returns it when "no answer" is a normal outcome (`HashMap::get`, a
+  lookup, a reading that may not exist). `HashMap::get` and `Vec::pop` ALWAYS return one, even
+  when the key or item is there. `Some(5)` and `5` are different types, so
+  `assert_eq!(opt, 5)` fails with `E0308: expected Option<u16>, found integer`.
+- Get the value out with `.unwrap()`: `Some(4).unwrap()` is `4`, but `None.unwrap()` PANICS
+  (`called Option::unwrap() on a None value`). Use it only where `None` cannot happen.
+- Make one with `Some(...)` or `None` as the function's last expression, like any other
+  value (`options1`).
+- Handle both cases with `match` (every case must be covered, as for any enum), or use the
+  short forms below when you only care about the `Some` case.
+
+  | Form | Runs | Stops |
+  |------|------|-------|
+  | `if let Some(v) = opt { ... }` | the block once, if `opt` is `Some` | skips it on `None` |
+  | `while let Some(v) = opt_source() { ... }` | the block again and again | the first time it gives `None` |
+
+- The pattern is as deep as the value: `Vec::pop()` on a `Vec<Option<i8>>` returns
+  `Option<Option<i8>>`, so the pattern is `Some(Some(n))`. A stored `None` is `Some(None)`,
+  which does not match, so the loop stops there (`options2`).
 
 ## HashMap: look up by key
 
@@ -231,8 +267,10 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `use std::collections::HashMap;`, then `HashMap::new()`. `insert` changes the map, so the
   variable needs `mut` (`E0596` otherwise).
 - `insert` on an existing key REPLACES the value; the size does not grow.
-- `get(&key)` returns `Some(value)` or `None`, never the bare value, because a lookup can fail.
-  `contains_key(&key)` is the plain yes/no.
+- `get(&key)` ALWAYS returns an `Option`: `Some(value)` or `None`, never the bare value, because
+  a lookup can fail. Printing it with `{:?}` shows the wrapper (`Some(12.5)`), and `{}` does not
+  compile (`Option` has no Display, `E0277`). To use the number, take it out of the `Some`
+  (`unwrap`, `if let`, `match`). `contains_key(&key)` is the plain yes/no.
 - Add only if missing: `map.entry(key).or_insert(v)` (an existing key is left alone).
 - Update from the old value: `*map.entry(key).or_insert(0) += n;`. `or_insert` returns a
   `&mut V`, a borrow of the value inside the map, so `*` reaches the number
@@ -256,6 +294,20 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `main` when only `mod panel` has the `use` fails with `E0425: cannot find function`.
 - `pub use` re-exports: the name becomes reachable from outside, as `delicious_snacks::fruit`
   in `modules2`. Without the `pub`, `E0603: constant import fruit is private`.
+- A module does not see what is outside it unless it asks. An enum written at the top of the
+  file and used inside `mod my_module` needs `use super::Command;` there, or it fails with
+  `E0425`/`E0433: cannot find type Command in this scope`.
+- Paths start from a place:
+
+  | Path | Starts from |
+  |------|-------------|
+  | `super::Op` | the level ABOVE this module (like `..`) |
+  | `self::fruits::PEAR` | this module's own child |
+  | `crate::power::battery::percent` | the root of the program (the file), from anywhere |
+  | `labels::describe` | a module reached by name from the level it sits in |
+
+  A test module reaches a function in a sibling module through the parent:
+  `use super::my_module::transformer;`.
 - `use` is not a copy and not a call: it adds a second name for the same item. The standard
   library works the same way: `use std::time::Duration;` brings in `Duration`.
 
