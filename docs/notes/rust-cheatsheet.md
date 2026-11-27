@@ -117,6 +117,12 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - An "oracle" is a testing word, not a Rust one: the source of the expected answer, worked
   out without the code under test (by hand, a device display, another program). In
   `assert_eq!(f(1, 0), 65536)` the `65536` is the oracle.
+- `///` must sit directly above an item. Inside a function body there is no item below it, so it
+  is a compile error: `E0658` "attributes on expressions are experimental", with the help "for a
+  plain comment, use `//`".
+- A note on WHY a line is written the way it is (a `>` chosen over `>=`, an arm order) is a `//`
+  on the line above it, inside the function. The `///` above the `fn` says what the function
+  does, so hover shows it to callers.
 
 ## Unfinished code: `todo!()`
 
@@ -368,3 +374,23 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `let x = b.level(); b.recycle();` then `x` works but `b.level()` fails with `E0382`.
 - Picking the signature: is the value used again after the call? Then borrow (`&…`). Does the
   method change a field? Then `&mut`.
+- Calling: look at the first parameter. Any `self`: a value, a dot, the name
+  (`code.to_byte()`). No `self`: the type, `::`, the name (`FunctionCode::from_byte(0x03)`).
+  `code.to_byte()` is shorthand for `FunctionCode::to_byte(&code)`.
+- A `Copy` input is never lost. Numbers, `bool` and `char` are `Copy`, built into Rust. Passing
+  one by value hands over a copy, so `from_byte(byte: u8)` takes nothing from the caller, and
+  `&u8` would gain nothing. Your own type is `Copy` only if its `#[derive]` lists `Clone, Copy`,
+  and only when every field is `Copy` (a `String` field gives `E0204`).
+- For any input, ask: if I take it by value, does the caller lose it? `Copy`: no, so take it by
+  value. Not `Copy` and only read: yes, so borrow (`to_byte(&self)`). Not `Copy` and meant to be
+  used up: take it (`close(self)`).
+- The return value never decides this. `from_byte` and `to_byte` both hand back a new value;
+  they differ only because `u8` is `Copy` and `FunctionCode` is not.
+
+## Formatting and lints
+
+- Indent is 4 spaces, never tabs; lines up to 100 wide (rustfmt's defaults). Never hand-format:
+  `cargo fmt` does it, and Zed does it on save.
+- Before every commit: `cargo fmt`, then `cargo clippy`. Zed runs clippy on save too.
+- `rust-toolchain.toml` pins Rust 1.100.0 with rustfmt and clippy, so the Mac and WSL compile
+  the same way.
