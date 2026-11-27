@@ -207,6 +207,74 @@ read input registers, 0x06 write single register; an error reply adds 0x80).
 check on both sides, and you can explain why `from_byte` returns an `Option` and why
 `should_send` needs `&mut self`.
 
+### Module 4 — `m4-regmap`
+
+**Drill, in this order** (Rustlings, run from `rustlings/`); the tutor names the Book section
+as each group starts:
+
+| # | Group | Book |
+|---|---|---|
+| 1 | `errors1-6` | 9.1–9.3 |
+| 2 | `generics1-2` | 10.1 |
+| 3 | `traits1-5` | 10.2 |
+| 4 | `quiz3` | (mixes the groups above) |
+| 5 | `lifetimes1-3` | 10.3 |
+
+**Quiz first** (about 5, one at a time, after the drill): `Result` vs `Option`, and when each
+fits; what `?` does on an `Err` (an early return); `unwrap` vs `?` vs `match`; a trait and
+`impl Display for` a type; why a function returning a reference into its input needs `'a`.
+Plus 3 spaced from Modules 1–3, after the open weak spots.
+
+**Build:** `cargo new m4-regmap` at the repo root; the tutor scaffolds and explains each item.
+A register map is the device manual's table as text: one row per register, saying where it
+is, what it means and how to scale it. No CSV crate: `split(',')` and `trim` are enough here.
+
+Functions to create (bodies are yours):
+
+    struct RegisterDef { address: u16, name: String, divisor: u16, unit: String }
+    enum ParseError {
+        WrongFieldCount { line: usize, found: usize },
+        BadAddress { line: usize, text: String },
+        BadDivisor { line: usize, text: String },
+        ZeroDivisor { line: usize },
+    }
+    impl fmt::Display for ParseError                 // one readable line per error
+    fn parse_address(text: &str) -> Result<u16, ParseError>   // "0x3100" -> 12544
+    fn parse_line(line: usize, text: &str) -> Result<RegisterDef, ParseError>  // uses `?`
+    fn parse_map(text: &str) -> (Vec<RegisterDef>, Vec<ParseError>)
+    fn find<'a>(defs: &'a [RegisterDef], name: &str) -> Option<&'a RegisterDef>
+    impl RegisterDef { fn decode(&self, raw: u16) -> f64 }    // raw / divisor, as in Module 2
+
+Hand-computed case, the fixture (line numbers count from 1, comment and blank lines included):
+
+    # address,name,divisor,unit
+    0x3100,pv_voltage,100,V
+    0x3101,pv_current,100,A
+
+    0x311A,battery_soc,1,%
+    0x3104,battery_voltage,100
+    0xZZ00,bad_address,100,V
+    0x3110,battery_temp,0,C
+
+gives 3 good rows (`0x3100` = 12544, `0x3101`, `0x311A` = 12570) and 3 errors: line 6
+`WrongFieldCount { found: 3 }`, line 7 `BadAddress "0xZZ00"`, line 8 `ZeroDivisor`.
+`find(&defs, "pv_voltage")` is `Some`, `find(&defs, "nope")` is `None`, and `pv_voltage`
+decodes raw `1263` as `12.63`. The addresses follow an EPEver Tracer layout but are only
+a fixture here; confirm each against the manual before Module 9 relies on them.
+
+**Decisions left to you:**
+1. A bad row: stop the whole parse, or keep the good rows and collect every error? Which does
+   a gateway starting on a site want, and which does a config check in CI want?
+2. Addresses in hex only (`0x3100`), or decimal too (`12544`)? Manuals use both.
+3. A divisor of 0 is now an error at parse time (closing Module 2's decision 2): why is that
+   better than a panic in `decode`?
+4. Which lines are skipped (blank, `#` comments), and is whitespace around fields trimmed?
+5. Why `find` returns `Option<&'a RegisterDef>` and not `Result`, and what `'a` promises.
+
+**Done when:** `cargo run -p m4-regmap` prints every check passing, the fixture's three bad
+rows each produce their own error with the right line number, and you can explain what `?`
+does and why `find` needs `'a`.
+
 ### Later modules
 
 Each later module's drill, quiz topics, blueprint, decisions and done-when are written here
@@ -219,7 +287,10 @@ when the previous module is reviewed, so the plan follows what you actually lear
 3. Module 3:
    1. ✅ The drill above, `enums1` through `options3` (2026-11-24).
    2. ✅ The closed-book quiz (2026-11-24, 3 of 5; both misses closed by twins).
-   3. 👈 The `m3-signals` build, then the review. Scaffold committed 2026-11-25 (every body `todo!()`); item 1 (`FunctionCode`: `from_byte`, `to_byte`) explained, learner writing it. Still to explain and write: `is_write`, `Deadband`, `latest_by_register`.
+   3. ✅ The `m3-signals` build (2026-11-26) and review (2026-11-27).
+4. Module 4:
+   1. ✅ Blueprint written (2026-11-27).
+   2. 👈 The drill above, starting with `errors1` (Book 9.1).
 
 ### Review checklist
 
@@ -236,7 +307,7 @@ compiler's surprises are in `docs/notes/rust-cheatsheet.md`, and the work is one
 | 4 | a value passed or assigned without `&` is moved | 2026-11-18, wrong first, then right twice; 2026-11-19 right (`len` then a move) | closed 2026-11-19 |
 | 5 | `&self` borrows, plain `self` uses the value up | 2026-11-18, wrong first, then right twice; 2026-11-19 right | closed 2026-11-19 |
 | 6 | `i8` holds -128..=127 | 2026-11-17, right in the 2026-11-18 review; 2026-11-19 right | closed 2026-11-19 |
-| 7 | plain `self` MOVES the value (the caller's variable is gone); it does not write. Writing is `&mut self` | 2026-11-19, Module 2 explain question: "transfers ownership from read to write"; then right on a twin (`reset(&mut self)`, `retire(self)`, then a read); later 2026-11-19 wrong again (chose `self` for a method that does `+=` and is called twice; answer `&mut self`); 2026-11-23 right (`Counter`: `finish(self)` on line 3, then a use on line 4); 2026-11-26 framing slipped during the m3 build ("`&self` because I don't want to change self"), then right on a twin (`Meter::close(self)` then `m.kwh` is `E0382`) | reopened 2026-11-26; ask first next session |
+| 7 | plain `self` MOVES the value (the caller's variable is gone); it does not write. Writing is `&mut self` | 2026-11-19, Module 2 explain question: "transfers ownership from read to write"; then right on a twin (`reset(&mut self)`, `retire(self)`, then a read); later 2026-11-19 wrong again (chose `self` for a method that does `+=` and is called twice; answer `&mut self`); 2026-11-23 right (`Counter`: `finish(self)` on line 3, then a use on line 4); 2026-11-26 framing slipped during the m3 build ("`&self` because I don't want to change self"), then right on a twin (`Meter::close(self)` then `m.kwh` is `E0382`); 2026-11-27 wrong (chose the move line B over the use-after-move line C on `Battery`), then right on a twin (`Meter`: `show`, `bump`, then `finish` last prints `2 3`) | closed 2026-11-27 |
 | 8 | a `match` must cover every case, and a missing arm is a COMPILE error (`E0004`), not a runtime panic; a guard (`if n > 100`) does not count towards coverage | 2026-11-24, Module 3 quiz Q2: chose "panics at runtime" for a `match` on `Option<u16>` with no arm for `Some(1..)`; then right on a twin (`enum Mode` with no arm for `Off`) | closed 2026-11-24 |
 | 9 | `HashMap::get` (and `Vec::pop`) ALWAYS return an `Option`; `{:?}` shows `Some(...)` and `{}` does not compile (`E0277`) | 2026-11-24, Module 3 quiz Q4: chose `2 12.5` (the bare value); then right on a twin (`println!("{}", m.get("a"))` is `E0277`) | closed 2026-11-24 |
 
@@ -249,4 +320,4 @@ defect, since fixed); each idea also has a correct answer on an unbiased questio
 |---|---|---|---|---|
 | 1 | m1-units | ✅ 2026-11-18 | shape; one reveal (the celsius f64 comment) | quiz 4/5 (missed the `i8` range); 17 checks, every band edge proven by breaking it; Q3 first answered "round to a whole number", corrected to a tolerance; repeat smaller: write the tolerance check yourself in Module 2 |
 | 2 | m2-registers | ✅ 2026-11-19 | shape; every body yours; two small reveals (a `65335` typo, the type `u32` passed as an argument) | quizzes 2026-11-18 3/8 and 2/5, retake 2026-11-19 6/6; 8 checks pass, tolerance check yours (`0.0001`); decisions: high register first (documented), divisor 0 panics, `raw: i16`, `divisor` back to `u16` after review; explain 1.5/2 (65535 → -1 right; `self` called a write, weak spot 7) |
-| 3 | m3-signals | 👈 build in progress | drill: every body yours; hint ladder to shape only | drill `enums1` through `options3` done 2026-11-24 (`vecs1-2` earlier); quiz 3/5 (missed `match` exhaustiveness and `get` returning `Option`, both closed by twins; Q3 `as i16` of 40000 right, with a 65536 typo, corrected); cheatsheet has Option, `if let`/`while let`, match and module-path notes; scaffold committed 2026-11-25; item 1 done 2026-11-26: `from_byte` and `to_byte` bodies yours and right first time, the checks applied by the tutor on request (a reveal), each caught a mutation; item 2 done 2026-11-26: `is_write` yours, a `_ => false` arm corrected twice (it hides a future write code), final match exhaustive with a `|` read arm, the two checks applied by the tutor on request (a reveal; `assert!` per clippy `bool_assert_comparison`), each caught a mutation; item 3 done 2026-11-26: `Deadband::new` and `should_send` yours and right first time (decision 2: `>`, exactly the threshold not sent), the checks and the `>` comment applied by the tutor on request (reveals); the scaffold trace missed two mutations (no `.abs()`, sent value not stored), so two extra readings (13.0, then 12.5 down) were added and now catch all four; item 4 done 2026-11-26: `latest_by_register` body and checks yours and right first time (`insert`, so the last value wins; `entry().or_insert` caught by `latest[&100]`), one stray `hash::Hash` import removed with `cargo fix`; the review and the explain questions still to do; |
+| 3 | m3-signals | ✅ 2026-11-27 | drill: every body yours; build: every body yours, checks partly applied by the tutor on request; review: 4 hints, all applied by the tutor on request | review 2026-11-27: 1 medium hint (`HashMap` printed in a different order between runs; now a `BTreeMap`) and 3 low (stale scaffold comment, question-style doc comments, an empty `///`); explain 1.5/2 (`&mut self` right first time; `Option` vs an `Unknown` variant needed several rounds, closed with the "box" framing: the caller opens it, `E0599` on the type, and two cheatsheet entries); weak spot 7 closed (missed the Battery question, picking the move line over the use-after-move line, then right on the Meter twin); | drill `enums1` through `options3` done 2026-11-24 (`vecs1-2` earlier); quiz 3/5 (missed `match` exhaustiveness and `get` returning `Option`, both closed by twins; Q3 `as i16` of 40000 right, with a 65536 typo, corrected); cheatsheet has Option, `if let`/`while let`, match and module-path notes; scaffold committed 2026-11-25; item 1 done 2026-11-26: `from_byte` and `to_byte` bodies yours and right first time, the checks applied by the tutor on request (a reveal), each caught a mutation; item 2 done 2026-11-26: `is_write` yours, a `_ => false` arm corrected twice (it hides a future write code), final match exhaustive with a `|` read arm, the two checks applied by the tutor on request (a reveal; `assert!` per clippy `bool_assert_comparison`), each caught a mutation; item 3 done 2026-11-26: `Deadband::new` and `should_send` yours and right first time (decision 2: `>`, exactly the threshold not sent), the checks and the `>` comment applied by the tutor on request (reveals); the scaffold trace missed two mutations (no `.abs()`, sent value not stored), so two extra readings (13.0, then 12.5 down) were added and now catch all four; item 4 done 2026-11-26: `latest_by_register` body and checks yours and right first time (`insert`, so the last value wins; `entry().or_insert` caught by `latest[&100]`), one stray `hash::Hash` import removed with `cargo fix`; the review and the explain questions still to do; |
