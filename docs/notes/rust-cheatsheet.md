@@ -61,6 +61,20 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 | a known small range (a percentage, a byte, a register) | the smallest `uN` that fits (`u8`, `u16`) | the range is in the type |
 | a measurement (volts, temperature, physics) | `f64` | the default float; a tiny rounding error is harmless |
 | money | whole cents as an integer, or an exact decimal type | an `f64` stores `0.1` as a close neighbour |
+| signed AND unsigned values in one list | a signed type holding both ranges: `u8`+`i8` → `i16`, `u16`+`i16` → `i32` | `.into()` only converts when every value fits: `Vec<u16>` taking an `i16` is `E0277: u16: From<i16>` (`generics1`) |
+
+- Unsure? `i32` (the Book's default, chosen in RFC 0212). Smallest-that-fits (`i16`) is a
+  judgment call: worth it for big buffers, a microcontroller, or when the type documents a real
+  range (a 16-bit register).
+- Widen with `From`/`.into()`, not `as`: `as` can silently become lossy if a type changes later
+  (Clippy `cast_lossless`, off by default; Effective Rust Item 5).
+- Hardware rule (edge work): smaller is NOT automatically better; the right width is what the
+  hardware or the value really is. MATCH THE HARDWARE at the boundary (a register is
+  `u16`/`i16`, a byte off RS-485 is `u8`, a 32-bit value across two registers is `u32`/`i32`),
+  keep STORED data no wider than its range (a ring buffer of `u16` is half the RAM of
+  `i32`), and WIDEN FOR MATH (`u32`/`i64`, or `f64` once scaled), because sums of `u16`s
+  overflow fast (`combine_registers` widened to `u32`). Smaller saves memory, not speed: a
+  32-bit chip (ESP32) works in 32-bit registers natively. (Judgment call, not a cited rule.)
 
 ## Shadowing vs `mut`
 
@@ -189,6 +203,18 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   (`E0382`, `borrow of moved value`). Numbers, bools and chars are copied instead, so both
   names stay usable; an owned value needs `.clone()` to be copied.
 
+## No classes: data and functions live apart
+
+- Rust has no classes. A type is a `struct` or an `enum` (the data), and its functions go in a
+  separate `impl` block (`impl FunctionCode { fn from_byte(..) }` in `m3-signals`).
+- An enum's VARIANTS are not types: in `enum ParsePosNonzeroError { Creation(CreationError),
+  ParseInt(ParseIntError) }`, `Creation` and `ParseInt` are variants, and each HOLDS a type.
+  `CreationError` is the exercise's own enum; `ParseIntError` is the standard library's,
+  brought in with `use std::num::ParseIntError;` (`errors6`).
+- Find any type's definition, standard library included, with F12 or Cmd-click in Zed.
+  `ParseIntError` is a struct with one private field `kind: IntErrorKind` (read it with
+  `.kind()`), in rustup's `.../library/core/src/num/error.rs`.
+
 ## Structs: three kinds
 
 - Regular: `struct Reading { volts: f32 }`, made with `Reading { volts: 12.6 }`, read as
@@ -301,6 +327,44 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   annotations needed`. Why: `.into()` takes its target FROM THE CONTEXT, while `.to_string()`
   and `String::from` state the target themselves. The result is the same `String`; which to
   use is a style choice, not a rule. `?` uses the same `From` machinery as `.into()`.
+- `?` after a `Result`: on `Ok(v)` it unwraps to `v` and the function carries on; on `Err(e)`
+  it RETURNS `Err(e)` from the whole function at once. One `?` replaces `is_ok` + `unwrap` +
+  `unwrap_err` (clippy `unnecessary_unwrap`) (`errors2`).
+- `?` works only inside a function that itself returns a `Result` (or `Option`) whose `Err`
+  type fits; in a function returning `()` it is `E0277: the ? operator can only be used in a
+  function that returns Result` (`errors3`).
+- `main` may return `Result<(), E>`: `()` means "nothing", so success is `Ok(())`. An `Err` out
+  of `main` prints `Error: ...` and exits with code 1, which a supervisor can see.
+- The compiler checks EVERY path, not just today's input: with `"8"` the `?` never fails, but
+  `"beep"` could, so the `Err` path still needs a place to go. That is why `main` needs
+  `-> Result<(), E>` whose `E` is the error the `?` passes up (the callee's `Err` type, here
+  `ParseIntError`), and why it must end with `Ok(())` (`errors3`).
+- `Box<dyn Error>` means "any value whose type implements the `Error` trait". Use it when one
+  function's `?`s fail with DIFFERENT error types: `main() -> Result<(), Box<dyn Error>>` takes
+  both a `ParseIntError` and a `CreationError` (`errors5`). Your own type joins in with
+  `impl Display` plus `impl Error for T {}`.
+- Its limit: a caller cannot simply `match` on which error it was; it can print it. For that,
+  wrap each error in a variant of your own enum (`ParseInt(ParseIntError)`,
+  `Creation(CreationError)`), with a small wrapper per variant used via `.map_err(...)`
+  (`errors6`; `m4-regmap`'s `ParseError`).
+- `.map_err(f)` NEVER returns from your function: it only changes the error inside the box (on
+  `Ok` it does nothing). The RETURN is done by the `?` after it. So
+  `s.parse().map_err(Wrap::from_parse_int)?` is the short form of
+  `match s.parse() { Ok(n) => n, Err(e) => return Err(Wrap::from_parse_int(e)) }`:
+  `map_err` does the wrapping, `?` does the `return` (`errors6`).
+- Pass the function's NAME to `map_err`, with no `()`: `map_err(Wrap::from_parse_int)`.
+  `map_err` calls it for you, only when there is an error.
+- Two lines, two ways out (`errors6` `parse`):
+  `let x: i64 = s.parse().map_err(Wrap::from_parse_int)?;` has `?`, so a bad text LEAVES
+  here; a good one puts the plain number (`i64`, not `Self`) in `x`.
+  `Self::new(x).map_err(Wrap::from_creation)` has no `?` and no `;`: it is the last
+  expression, so its whole `Result` (`Ok(Self)`, or `Err` wrapped) IS what `parse` returns.
+  `"42"` gives `Ok(..(42))`, `"abc"` `Err(ParseInt(..))` from line 1, `"-5"`
+  `Err(Creation(Negative))` from line 2.
+- When to write `?`: when you need the value INSIDE the box to keep working with (`x` on the
+  next line). On the last line, when the box is already the type the function promises, hand
+  the box back as it is: a `?` there opens it and gives `E0308: ? operator has incompatible
+  types ... expected Result<..>, found PositiveNonzeroInteger`, and `Ok(...)` would only undo it.
 
 ## HashMap: look up by key
 
