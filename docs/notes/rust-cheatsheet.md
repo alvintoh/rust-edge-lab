@@ -366,6 +366,18 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   the box back as it is: a `?` there opens it and gives `E0308: ? operator has incompatible
   types ... expected Result<..>, found PositiveNonzeroInteger`, and `Ok(...)` would only undo it.
 
+## Generics: one definition, any type
+
+- `<T>` is a type placeholder; you already use it in `Vec<T>`, `Option<T>`, `Result<T, E>`.
+  Each use fills it in: `Wrapper::new(42)` is a `Wrapper<i32>`, `Wrapper::new("Foo")` a
+  `Wrapper<&str>` (`generics2`).
+- INTRODUCE before you USE: `T` must appear in `<...>` right after `struct` or `impl` first,
+  else `E0425: cannot find type T in this scope`.
+- An `impl` needs it twice: `impl<T> Wrapper<T>` = introduce `T` for this block, then say the
+  block is for `Wrapper` of that `T`.
+- When nothing fixes `T` (an empty `Vec::new()` filled by `.into()`), annotate it:
+  `let v: Vec<i16> = Vec::new();`, else `E0282: type annotations needed` (`generics1`).
+
 ## HashMap: look up by key
 
 - `HashMap<K, V>` finds a value by a key (`"battery_v"` → `12.4`); a `Vec` finds by position.
