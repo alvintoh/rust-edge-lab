@@ -322,11 +322,16 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   holding a `String`; in `errors1` both are `String`).
 - `None` says "no answer"; `Err(reason)` says WHY. Use `Result` when the caller needs the
   reason (a bad register-map row: which line, what was wrong).
-- `&str` to `String`: `.to_string()` and `String::from` always work; `.into()` works only where
-  the target type is already fixed (a return type, the `Err` slot), else `E0283: type
-  annotations needed`. Why: `.into()` takes its target FROM THE CONTEXT, while `.to_string()`
-  and `String::from` state the target themselves. The result is the same `String`; which to
-  use is a style choice, not a rule. `?` uses the same `From` machinery as `.into()`.
+- `&str` to `String`: `.to_owned()`, `String::from` and `.to_string()` always work and are
+  equally fast (`from` calls `to_owned` inside); `.into()` works only where the target type is
+  already fixed (a return type, the `Err` slot), else `E0283: type annotations needed`. Why:
+  `.into()` takes its target FROM THE CONTEXT, while the others state it themselves. No official
+  winner (`to_owned()` states intent most exactly; Clippy's opt-in `str_to_string` suggests it).
+  `?` uses the same `From` machinery as `.into()`.
+- THIS REPO'S CHOICE (a convention, for consistency): a literal is `String::from("...")` (names
+  the type, the Book's form, and fixed-capacity embedded strings are built the same
+  `Type::from`/`try_from` way); a number or other value is `.to_string()`; combining values is
+  `format!(...)`.
 - `?` after a `Result`: on `Ok(v)` it unwraps to `v` and the function carries on; on `Err(e)`
   it RETURNS `Err(e)` from the whole function at once. One `?` replaces `is_ok` + `unwrap` +
   `unwrap_err` (clippy `unnecessary_unwrap`) (`errors2`).
@@ -377,6 +382,32 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   block is for `Wrapper` of that `T`.
 - When nothing fixes `T` (an empty `Vec::new()` filled by `.into()`), annotate it:
   `let v: Vec<i16> = Vec::new();`, else `E0282: type annotations needed` (`generics1`).
+
+## Traits: a shared promise (like an interface)
+
+- A trait lists function SIGNATURES ending in `;` (the promise); `impl Trait for Type { ... }`
+  repeats each signature EXACTLY and adds the body. A missing one is `E0046: not all trait
+  items implemented` (`traits1`).
+- Like a TypeScript/Go interface: different types share behaviour without inheritance (Rust
+  has no classes). `impl Display for CreationError` (`errors5`) was keeping the `Display`
+  trait's promise.
+- Unlike most interfaces: you can implement YOUR trait for a type you did not write
+  (`impl AppendBar for String`, `impl Describe for u16`). The limit (the orphan rule): someone
+  else's trait for someone else's type is `E0117`, e.g. `impl Display for Vec<u16>`. One of
+  the two must be yours.
+- `Self` (capital) is the TYPE after `for` in the `impl` line: in `impl AppendBar for
+  Vec<String>`, a trait's `fn append_bar(self) -> Self` reads `-> Vec<String>`. `self`
+  (lowercase) is the VALUE. The method exists only on the type the `for` names, so match what
+  the caller uses: `Vec<&str>` and `Vec<String>` are different types, and the wrong one is
+  `E0599: no method named append_bar found for struct Vec<String>` (`traits2`).
+- `impl Trait` as a PARAMETER type means "any type that implements this trait":
+  `fn compare(a: impl Licensed, b: impl Licensed)` takes `SomeSoftware` and `OtherSoftware`;
+  inside, you can call only what the trait promises. An exact type (`a: Counter`) refuses a
+  `Voltage` (`E0308`) (`traits4`).
+- Each `impl Trait` is its OWN hidden placeholder, so two parameters may be DIFFERENT types.
+  The generic form with ONE `T` (`fn compare<T: Licensed>(a: T, b: T)`) forces both to be the
+  SAME type: passing two different ones is `E0308: expected SomeSoftware, found
+  OtherSoftware`. Two placeholders (`<A: Licensed, B: Licensed>`) matches `impl` again.
 
 ## HashMap: look up by key
 
@@ -463,6 +494,25 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   whichever the receiver asks for. Do not pick by length or content: the type is fixed when
   compiling.
 - Default: take `&str`, store `String`, return `String` when you built it.
+- The flow for a `String` (you pick a METHOD; its prefix tells you the cost):
+
+  | Step | Use | Cost | Original after |
+  |------|-----|------|----------------|
+  | make it from a literal | `String::from("pv_voltage")` | one copy (unavoidable for a literal) | n/a |
+  | look at it / pass to a reader | `&name` or an `as_` method (`as_str`) | free: a view | still yours |
+  | a changed copy, keep the original | a `to_` method (`to_uppercase`) | a new allocation | still yours |
+  | done with it, hand it over | an `into_` method (`into_bytes`) or a plain move | free: memory reused | gone |
+
+  Fastest choice = the cheapest row that does the job: ask "do I still need the original?"
+  No: `into_`/move. Yes and only reading: `&`/`as_`. Yes and need a new value: `to_`. For edge
+  parsing: split a line into `&str` views, and copy (`String::from`) only the fields you KEEP
+  (`m4-regmap`'s `RegisterDef.name`).
+- `Vec<&str>` is a list of VIEWS into text that lives elsewhere: right for a short look
+  (`let fields: Vec<&str> = line.split(',').collect();` copies nothing), wrong to return when
+  the text was made inside the function: the local `String` is dropped at the end, the views
+  would dangle, and Rust refuses with `E0515: cannot return value referencing local variable`.
+  Return owned copies instead: `Vec<String>` via `.map(|p| p.to_string()).collect()`. The `Vec`
+  itself moves out fine; it is the `&str` elements that cannot.
 
 ## Methods: what `self` means
 
@@ -480,6 +530,13 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   | `&self` | borrow to read | still yours |
   | `&mut self` | borrow to read and write | still yours, maybe changed |
   | `self` | take it | gone |
+  | `mut self` | take it AND be allowed to change it | gone (return it to hand it back) |
+
+- OWNERSHIP comes from `self` (no `&`); `mut` is only PERMISSION TO CHANGE a value you already
+  own. Owning without `mut` and then changing is `E0596: cannot borrow v as mutable, as it is
+  not declared as mutable`. `fn f(mut self) -> Self` is the one-step form of
+  `fn f(self) -> Self { let mut v = self; ... v }` (`traits1`). The `mut` is private to the
+  `impl`: the trait can say `self` while the `impl` writes `mut self`.
 
 - A `self` method is fine as the LAST use of the value. A number copied out before it survives:
   `let x = b.level(); b.recycle();` then `x` works but `b.level()` fails with `E0382`.
@@ -488,6 +545,19 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - Calling: look at the first parameter. Any `self`: a value, a dot, the name
   (`code.to_byte()`). No `self`: the type, `::`, the name (`FunctionCode::from_byte(0x03)`).
   `code.to_byte()` is shorthand for `FunctionCode::to_byte(&code)`.
+- METHOD vs ASSOCIATED FUNCTION: a method has `self` in some form and belongs to a VALUE
+  (`some_software.licensing_info()`); an associated function has no `self` and belongs to the
+  TYPE (`SomeSoftware::new()`, `FunctionCode::from_byte(0x03)`). Calling one the other way is
+  `E0599: ... this is an associated function, not a method`.
+- Naming tells you which kind it is (Rust API Guidelines, established): a CONSTRUCTOR is an
+  associated function, `Type::new` or `Type::from_...` (C-CTOR: `String::from`,
+  `FunctionCode::from_byte`); a CONVERSION of a value you already have is a method named by
+  cost (C-CONV): `as_` a cheap view (`as_str`), `to_` a new copy and you keep the original
+  (`to_string`, `to_owned`, `to_byte(&self)`), `into_` consumes it (`into_bytes(self)`).
+  Implement `From`, never `Into` (C-CONV-TRAITS): `.into()` comes free from `From`.
+- In a trait, keep `&self` even when the default body ignores it: it makes the dot call work,
+  and the signature is the promise for EVERY impl, including overrides that read the value
+  (`format!("v{}", self.version_number)`) (`traits3`).
 - A `Copy` input is never lost. Numbers, `bool` and `char` are `Copy`, built into Rust. Passing
   one by value hands over a copy, so `from_byte(byte: u8)` takes nothing from the caller, and
   `&u8` would gain nothing. Your own type is `Copy` only if its `#[derive]` lists `Clone, Copy`,
