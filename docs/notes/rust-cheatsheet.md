@@ -408,6 +408,12 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   The generic form with ONE `T` (`fn compare<T: Licensed>(a: T, b: T)`) forces both to be the
   SAME type: passing two different ones is `E0308: expected SomeSoftware, found
   OtherSoftware`. Two placeholders (`<A: Licensed, B: Licensed>`) matches `impl` again.
+- A BOUND (`T: Display`) REQUIRES, it does not CAST: nothing is converted (`2.1` stays `f32`,
+  `"A+"` stays `&str`); it only lets in types that already keep the promise. A bare `T` promises
+  nothing, so `{}` on it is `E0277: T doesn't implement std::fmt::Display`; `impl<T: Display>
+  ReportCard<T>` fixes it (`use std::fmt::Display;` at the top). A type without it (a `Vec`) is
+  refused at compile time: `E0599: the method print exists ... but its trait bounds were not
+  satisfied` (`quiz3`). Converting is `as` / `.into()` / `String::from`; a different job.
 
 ## HashMap: look up by key
 
