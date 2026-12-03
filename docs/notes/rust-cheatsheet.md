@@ -136,7 +136,7 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `.parse::<u16>()` is always base 10.
 - Number to TEXT: `{n}` decimal, `{n:#x}` → `0x3100`, `{n:#b}` → `0b11000100000000`.
 - These are Rust standard library (`u16::from_str_radix`), used in `m4-regmap`'s `parse_address`.
-- Where hex shows up in Modbus (registers, function codes, the layers): `/docs/notes/modbus.md`.
+- Where hex shows up in industrial automation: the layers in `/docs/notes/industrial-automation/overview.md`, Modbus bytes and function codes in `/docs/notes/industrial-automation/modbus.md`.
 
 ## Shadowing vs `mut`
 
