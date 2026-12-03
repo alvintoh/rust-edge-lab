@@ -119,6 +119,13 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   the message a person reads is yours to write. `Debug` is a structural dump, so the compiler
   can generate it. Error enums usually have both (weak spot 10).
 
+  | | `Debug` (`{:?}`) | `Display` (`{}`) |
+  |---|---|---|
+  | Reader | a programmer (logs, `assert_eq!` failures, debugging) | a person using the program (reports, UI) |
+  | Setup | `#[derive(Debug)]`, generated | `impl fmt::Display for T`, written by hand |
+  | Output | exact structure: field names, quotes on text (`"battery_v"`) | whatever text you write (`battery_v`) |
+  | Std types | almost all (`Vec`, `Option`, `HashMap`) | only plain values (numbers, text, `bool`, `char`) |
+
 - A lookup can fail, so `get` returns `Some(value)` or `None`, not the bare value. To print
   just the number, unwrap it first (`map.get(k).unwrap()`), or handle both cases with `match`
   (`options1-3`).

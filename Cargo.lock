@@ -13,3 +13,7 @@ version = "0.1.0"
 [[package]]
 name = "m3-signals"
 version = "0.1.0"
+
+[[package]]
+name = "m4-regmap"
+version = "0.1.0"
