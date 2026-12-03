@@ -438,6 +438,22 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `'a` says. `'a` only limits how long the RESULT may be used. To use the result after the
   block, move the value out of the block (declare it alongside `first`); the borrow follows
   where the value lives.
+- A STRUCT that holds a borrow needs one too: `struct Book<'a> { author: &'a str, title: &'a
+  str }` = a `Book` may live no longer than the text it borrows. Without it, `E0106: missing
+  lifetime specifier` (`lifetimes3`). Same shape as a function: introduce `<'a>` after the
+  name, put `'a` on each `&`.
+- Why it is not automatic: a struct does own its fields, but a `&str` field only POINTS at
+  text owned by a variable OUTSIDE the struct. The struct cannot know how long that outside
+  owner lives. `Owned { name: line.clone() }` survives `line` being dropped; `Borrowed {
+  name: &line }` used after that is `E0597: line does not live long enough`. Lifetimes are
+  never inferred inside a TYPE definition (elision covers only function signatures), so the
+  type itself states the rule for every place it is used.
+- `String` field vs `&'a str` field: `String` = the struct owns a copy, no lifetime, can be
+  returned and stored freely (the default for `RegisterDef`). `&'a str` = no copy, but the
+  struct is tied to its source (worth it when parsing a big buffer and discarding the
+  structs before the buffer).
+- String literals (`"1984"`) live for the whole program (`&'static str`), so a `Book` built
+  from them is always fine.
 
 ## HashMap: look up by key
 
