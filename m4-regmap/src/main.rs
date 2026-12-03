@@ -48,27 +48,72 @@ struct RegisterDef {
 /// can point at the row to fix.
 #[derive(Debug, PartialEq)]
 enum ParseError {
-    WrongFieldCount { line: usize, found: usize },
-    BadAddress { line: usize, text: String },
-    BadDivisor { line: usize, text: String },
-    ZeroDivisor { line: usize },
+    WrongFieldCount { line_nr: usize, found: usize },
+    BadAddress { line_nr: usize, text: String },
+    BadDivisor { line_nr: usize, text: String },
+    ZeroDivisor { line_nr: usize },
 }
 
 impl fmt::Display for ParseError {
     /// One readable line per error, for a person fixing the map.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        todo!()
+        match self {
+            ParseError::WrongFieldCount { line_nr, found } => {
+                write!(f, "line {line_nr}: expected 4 fields, found {found}")
+            }
+            ParseError::BadAddress { line_nr, text } => {
+                write!(f, "line {line_nr} has bad address: {text}")
+            }
+            ParseError::BadDivisor { line_nr, text } => {
+                write!(f, "line {line_nr} has bad divisor: {text}")
+            }
+            ParseError::ZeroDivisor { line_nr } => {
+                write!(f, "line {line_nr} has zero divisor")
+            }
+        }
     }
 }
 
 /// Turns an address cell such as "0x3100" into the register number 12544.
-fn parse_address(line: usize, text: &str) -> Result<u16, ParseError> {
-    todo!()
+fn parse_address(line_nr: usize, text: &str) -> Result<u16, ParseError> {
+    match u16::from_str_radix(text.trim_start_matches("0x"), 16) {
+        Ok(addr) => Ok(addr),
+        Err(_) => Err(ParseError::BadAddress {
+            line_nr,
+            text: text.to_string(),
+        }),
+    }
 }
 
 /// Turns one CSV row into a `RegisterDef`, or the first reason it is bad.
-fn parse_line(line: usize, text: &str) -> Result<RegisterDef, ParseError> {
-    todo!()
+fn parse_line(line_nr: usize, text: &str) -> Result<RegisterDef, ParseError> {
+    match text.split(',').collect::<Vec<_>>().as_slice() {
+        [raw_address, raw_name, raw_divisor, raw_unit] => {
+            let address = parse_address(line_nr, raw_address)?;
+            let name = raw_name.to_string();
+            let divisor = match raw_divisor.parse::<u16>() {
+                Ok(0) => return Err(ParseError::ZeroDivisor { line_nr }),
+                Ok(value) => value,
+                Err(_) => {
+                    return Err(ParseError::BadDivisor {
+                        line_nr,
+                        text: raw_divisor.to_string(),
+                    });
+                }
+            };
+            let unit = raw_unit.to_string();
+            Ok(RegisterDef {
+                address,
+                name,
+                divisor,
+                unit,
+            })
+        }
+        other => Err(ParseError::WrongFieldCount {
+            line_nr,
+            found: other.len(),
+        }),
+    }
 }
 
 /// Parses the whole map: every good row, and every bad row's error.

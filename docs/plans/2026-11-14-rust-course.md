@@ -233,14 +233,14 @@ Functions to create (bodies are yours):
 
     struct RegisterDef { address: u16, name: String, divisor: u16, unit: String }
     enum ParseError {
-        WrongFieldCount { line: usize, found: usize },
-        BadAddress { line: usize, text: String },
-        BadDivisor { line: usize, text: String },
-        ZeroDivisor { line: usize },
+        WrongFieldCount { line_nr: usize, found: usize },
+        BadAddress { line_nr: usize, text: String },
+        BadDivisor { line_nr: usize, text: String },
+        ZeroDivisor { line_nr: usize },
     }
     impl fmt::Display for ParseError                 // one readable line per error
-    fn parse_address(line: usize, text: &str) -> Result<u16, ParseError>   // "0x3100" -> 12544
-    fn parse_line(line: usize, text: &str) -> Result<RegisterDef, ParseError>  // uses `?`
+    fn parse_address(line_nr: usize, text: &str) -> Result<u16, ParseError>   // "0x3100" -> 12544
+    fn parse_line(line_nr: usize, text: &str) -> Result<RegisterDef, ParseError>  // uses `?`
     fn parse_map(text: &str) -> (Vec<RegisterDef>, Vec<ParseError>)
     fn find<'a>(defs: &'a [RegisterDef], name: &str) -> Option<&'a RegisterDef>
     impl RegisterDef { fn decode(&self, raw: u16) -> f64 }    // raw / divisor, as in Module 2
