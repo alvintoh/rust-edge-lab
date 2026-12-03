@@ -3,6 +3,26 @@
 How sensors, controllers (PLC), registers, Modbus and SCADA fit together. Each layer gets its
 own file in this folder once it has detail of its own: Modbus is in `modbus.md`.
 
+## What the field contains
+
+Industrial automation is the whole field; industrial PROGRAMMING is one part of it, the logic
+written for the PLC layer.
+
+```
+industrial automation (the whole field)
+├─ field devices: sensors, actuators          L0
+├─ controllers: PLCs                          L1
+│    └─ industrial programming ◄── writing the PLC's logic
+│         (ladder diagrams, structured text: IEC 61131-3)
+├─ networks and protocols: Modbus, RS-485     the road
+└─ supervision: SCADA, HMI, historians        L2-L3
+```
+
+- PLC programming example: "if battery voltage < 11.5 V, switch the load relay off".
+- The course's Rust reader is supervisory software (the SCADA layer) that READS registers; it
+  does not run inside a PLC.
+- PLC programming notes, if any, go in `plc-programming.md` in this folder.
+
 ## What a register is
 
 A REGISTER is a numbered slot inside a device that holds one piece of information: a reading
