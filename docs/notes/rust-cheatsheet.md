@@ -113,6 +113,12 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   | a `HashMap` or `Vec` | does not compile | `{"battery_v": 12.4}` |
   | your own struct or enum | does not compile, unless you write `Display` | works after `#[derive(Debug)]` |
 
+- The two traits are INDEPENDENT: an `impl Display for ParseError` gives `{}` only, and `{:?}`
+  on it is still `E0277: ParseError doesn't implement Debug` until `#[derive(Debug)]` is added.
+  `Display` can NEVER be derived (`#[derive(Display)]` is `cannot find derive macro Display`):
+  the message a person reads is yours to write. `Debug` is a structural dump, so the compiler
+  can generate it. Error enums usually have both (weak spot 10).
+
 - A lookup can fail, so `get` returns `Some(value)` or `None`, not the bare value. To print
   just the number, unwrap it first (`map.get(k).unwrap()`), or handle both cases with `match`
   (`options1-3`).
