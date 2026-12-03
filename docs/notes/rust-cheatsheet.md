@@ -76,6 +76,68 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   overflow fast (`combine_registers` widened to `u32`). Smaller saves memory, not speed: a
   32-bit chip (ESP32) works in 32-bit registers natively. (Judgment call, not a cited rule.)
 
+## Number bases: decimal, hex, binary
+
+- A RADIX (base) is how many digits a number system has. The VALUE is the same; only the way
+  it is WRITTEN changes. Hex is general maths, not a Modbus thing; device manuals (Modbus
+  register maps included) just print addresses in hex because 4 bits = 1 hex digit.
+
+  | Base | Digits | 12544 written as | Rust literal |
+  |---|---|---|---|
+  | 10 decimal | 0-9 | `12544` | `12544` |
+  | 16 hex | 0-9, A-F (A=10 … F=15) | `3100` | `0x3100` |
+  | 2 binary | 0-1 | `11000100000000` | `0b11000100000000` |
+
+- Each base differs only in how many symbols one position holds, which sets what each position
+  is worth (right to left):
+
+  | Base | One position is called | Positions worth |
+  |---|---|---|
+  | 10 decimal | a digit | 1, 10, 100, 1000 |
+  | 16 hex | a hex digit | 1, 16, 256, 4096 |
+  | 2 binary | a BIT | 1, 2, 4, 8, 16 |
+
+  So a "bit" is just one binary digit. 12544 is 5 decimal digits, 4 hex digits, or 16 bits.
+- The PREFIX is a label for the reader (and for Rust), not part of the number: `0x` = "hex
+  follows", `0b` = "binary follows". It tells the code how to INTERPRET the digits, because
+  the same digits mean different numbers:
+
+  | Written | Read as | Value |
+  |---|---|---|
+  | `11` | decimal (no prefix) | eleven |
+  | `0b11` | binary | 2 + 1 = 3 |
+  | `0x11` | hex | 16 + 1 = 17 |
+
+  The leading `0` is there so Rust sees a number starting, not a variable name; the letter
+  names the base. Decimal is the default, so it has no prefix.
+- One hex digit = exactly 4 bits: `0x3` = `0b0011`, `0x1` = `0b0001`, `0x0` = `0b0000`, so
+  `0x3100` = `0b0011_0001_0000_0000`. A `u16` (16 bits) is always 4 hex digits, which is why
+  manuals print register addresses in hex.
+- `m4-regmap` only converts hex TEXT to a number (decimal is just how `println!` shows it);
+  binary is here for the bit/hex link above.
+- Reading hex by place value: each DIGIT place is worth 16× the place to its right. These are
+  hex-digit places, not bits.
+
+  | Digit of `0x3100` | `3` | `1` | `0` | `0` |
+  |---|---|---|---|---|
+  | Place worth | 4096 (16³) | 256 (16²) | 16 | 1 |
+  | Adds | 12288 | 256 | 0 | 0 |
+
+  3×4096 + 1×256 + 0×16 + 0×1 = 12544. `0x3100 == 12544` is `true`: same number, two spellings.
+- TEXT to number, two steps:
+  1. Remove the label: `"0x3100"` → `"3100"`, with `text.strip_prefix("0x")` (`Some(rest)` or
+     `None`) or `text.trim_start_matches("0x")` (returns the text, minus any leading `0x`).
+     `from_str_radix` does not understand `0x` and rejects it.
+  2. Read the digits in base 16: `u16::from_str_radix("3100", 16)` is `Ok(12544)`; the same text
+     in base 10 is `Ok(3100)`. It returns a `Result` because reading can fail:
+     `u16::from_str_radix("ZZ00", 16)` is `Err(ParseIntError { kind: InvalidDigit })`, since
+     `Z` is not a hex digit (only 0-9, A-F). That error says WHAT went wrong, not WHERE, so
+     `parse_address` replaces it with its own `BadAddress { line_nr, text }`.
+  `.parse::<u16>()` is always base 10.
+- Number to TEXT: `{n}` decimal, `{n:#x}` → `0x3100`, `{n:#b}` → `0b11000100000000`.
+- These are Rust standard library (`u16::from_str_radix`), used in `m4-regmap`'s `parse_address`.
+- Where hex shows up in Modbus (registers, function codes, the layers): `/docs/notes/modbus.md`.
+
 ## Shadowing vs `mut`
 
 - `let number = 3;` again makes a new variable that reuses the name, so its type can differ.
@@ -285,6 +347,22 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   out.push(r); }`.
 - Methods that return `&str` (like `trim`) need `.to_string()` in an arm whose siblings return
   `String`, so the types agree.
+- A plain NAME as a pattern (`other => ...`) matches anything and BINDS it: the name holds the
+  value you gave `match` (whatever sits between `match` and `{`). `other` is not a keyword; any
+  name works. Use `_ =>` when you don't need the value, a name when you do.
+- SLICE patterns check a list's length and name its items. `match` needs a slice (`&[T]`), not a
+  `Vec`, hence `.as_slice()`:
+
+  ```rust
+  match text.split(',').collect::<Vec<_>>().as_slice() {
+      [address, name, divisor, unit] => ...,  // exactly 4 items, each named
+      other => ...,                           // any other count: other.len() says how many
+  }
+  ```
+
+  For `"0x3104,battery_voltage,100"`: `text` is the whole string; `other` is the slice
+  `["0x3104", "battery_voltage", "100"]`, `len = 3` (borrowed from the `Vec`, which owns the
+  items). From `m4-regmap` `parse_line`.
 
 ## `Option`: a value that may be missing
 
