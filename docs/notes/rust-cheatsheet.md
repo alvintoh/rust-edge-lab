@@ -415,6 +415,30 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   refused at compile time: `E0599: the method print exists ... but its trait bounds were not
   satisfied` (`quiz3`). Converting is `as` / `.into()` / `String::from`; a different job.
 
+## Lifetimes: how long a borrow stays valid
+
+- `&'a str` = borrowed (`&`) + lifetime (`'a`) + type (`str`). The `'` marks a LIFETIME name
+  (a span of time), not a type; `a` is just the conventional name (`'x`, `'input` work too).
+  Like `<T>`, INTRODUCE it first: `fn longest<'a>(...)`.
+- Needed when a function RETURNS a borrow and the compiler cannot tell which input it came
+  from: `fn longest(x: &str, y: &str) -> &str` is `E0106: missing lifetime specifier`
+  (`lifetimes1`).
+- `fn longest<'a>(x: &'a str, y: &'a str) -> &'a str`: one shared `'a` means the result lives
+  no longer than the SHORTER-lived input (the time BOTH are alive), NOT the longer. The result
+  may be either `x` or `y`, so it must be safe for whichever dies first.
+  - Used while both are alive → compiles.
+  - `y` dropped at the end of an inner `{ }`, result used after → `E0597: second does not live
+    long enough`, even when the result was actually `x`: the compiler checks the SIGNATURE,
+    not what happens at runtime. (If `'a` meant the longer one, this would compile and read
+    freed memory.)
+  - Separate `'a`/`'b` while returning either → `lifetime may not live long enough`.
+- `'a` is not the data or the type: `x` and `y` can hold different text and still share one
+  `'a`. The compiler fills `'a` in at each call from where your variables actually live.
+- A lifetime NEVER makes a value live longer: `second` is dropped at its `}` no matter what
+  `'a` says. `'a` only limits how long the RESULT may be used. To use the result after the
+  block, move the value out of the block (declare it alongside `first`); the borrow follows
+  where the value lives.
+
 ## HashMap: look up by key
 
 - `HashMap<K, V>` finds a value by a key (`"battery_v"` → `12.4`); a `Vec` finds by position.
