@@ -67,7 +67,17 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   judgment call: worth it for big buffers, a microcontroller, or when the type documents a real
   range (a 16-bit register).
 - Widen with `From`/`.into()`, not `as`: `as` can silently become lossy if a type changes later
-  (Clippy `cast_lossless`, off by default; Effective Rust Item 5).
+  (Clippy `cast_lossless`, off by default; Effective Rust Item 5). Example, `m4-regmap`
+  `decode`:
+
+  ```rust
+  f64::from(raw) / f64::from(self.divisor)   // preferred: compiles only if it can't lose data
+  raw as f64 / self.divisor as f64           // same 12.63 today, but always compiles
+  ```
+
+  `f64::from` exists only where every value fits (`u16` → `f64` yes, `u64` → `f64` no), so if
+  `raw` later became a `u64` the build stops and points at it; `as` would silently round. Use
+  `as` only where you WANT a lossy or wrapping cast and say so in a comment.
 - Hardware rule (edge work): smaller is NOT automatically better; the right width is what the
   hardware or the value really is. MATCH THE HARDWARE at the boundary (a register is
   `u16`/`i16`, a byte off RS-485 is `u8`, a 32-bit value across two registers is `u32`/`i32`),
@@ -461,6 +471,53 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   next line). On the last line, when the box is already the type the function promises, hand
   the box back as it is: a `?` there opens it and gives `E0308: ? operator has incompatible
   types ... expected Result<..>, found PositiveNonzeroInteger`, and `Ok(...)` would only undo it.
+- A `Result` is ALWAYS exactly one of the two: `Ok(..)` or `Err(..)`, never both, never
+  neither. So a `match` on it needs exactly two arms (`m4-regmap` `parse_line`: a good row
+  gives `Ok(RegisterDef)`, a bad one `Err(ParseError)`).
+- Collect-all instead of stop-at-first: loop, `match` each `Result`, and push `Ok` values into
+  one `Vec` and `Err`s into another; return both as a tuple. Such a function (`parse_map`,
+  returning `(Vec<RegisterDef>, Vec<ParseError>)`) is not a `Result` itself: it never fails as
+  a whole, it reports how many rows went each way (FIXTURE: 3 and 3).
+- Skip lines that are not DATA before parsing (blank, or a `#` comment), with `continue`. They
+  are not errors; parsing them would invent false ones (`"# address"` → `BadAddress`). Count
+  `line_nr` BEFORE the skip, so later rows keep their real line numbers.
+
+## Closures: `|x| ...` is a tiny unnamed function
+
+- The bars hold the PARAMETERS, like `( )` in a normal function; the expression after them is
+  the body. The same test both ways:
+
+  ```rust
+  fn is_pv(name: &str) -> bool { name.starts_with("pv") }   // named function
+     |name: &str|                name.starts_with("pv")     // closure
+  ```
+
+  | Part | Named function | Closure |
+  |---|---|---|
+  | name | `is_pv` | none |
+  | parameters | `(name: &str)` | `\|name: &str\|` |
+  | return type | `-> bool` | worked out by Rust |
+  | body | `{ ... }` | the expression after the bars |
+
+- Types can be left out (`|def|`) when Rust can work them out from where the closure is used.
+- Common use: hand a TEST to an iterator method. `m4-regmap` `find`:
+  `defs.iter().find(|def| def.name == name)`. `iter()` walks the rows; `.find` puts each row
+  into `def`, runs the body, stops at the first `true` and gives `Some(row)`, else `None`.
+  Same result as a `for` loop with `return Some(def)` and a final `None`.
+- A closure REMEMBERS variables around it, so `||` (no parameters) is common. Use one to build
+  the same error from two exits instead of writing it twice (`m4-regmap` `parse_address`):
+
+  ```rust
+  let bad = || ParseError::BadAddress { line_nr, text: text.to_string() };
+  let Some(digits) = text.strip_prefix("0x") else { return Err(bad()); };  // no 0x
+  match u16::from_str_radix(digits, 16) { Ok(a) => Ok(a), Err(_) => Err(bad()) }  // not hex
+  ```
+
+  `bad` names the closure; `bad()` CALLS it and gives a fresh error. Change the error once and
+  both exits stay identical.
+- `let Some(x) = expr else { return ...; };` (let-else): keep going with `x` when it matches,
+  otherwise leave. A short form of a `match` with one good arm and one exit.
+- Book ch. 13 and Rustlings `iterators` (Module 5) cover the rest.
 
 ## Generics: one definition, any type
 
