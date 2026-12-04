@@ -76,6 +76,7 @@
 | 8 | 15–16 | `tokio-modbus` docs | `m8-modbus-tcp`: read and decode registers from a Modbus TCP simulator | the simulator's configured values |
 | 9 | 17+ | The Embedded Rust Book (QEMU chapter first) | switch Module 8 to RTU over RS-485 on a real controller | the controller's own display |
 | 10 | after 9 | read a vendor's C example (an INA226 driver or a Modbus RTU reference); learn to READ C, never write it | `m10-c-port`: port it to Rust | the C program's output on the same inputs |
+| 11 | after 10 | read a C++ driver library (an Arduino/ESP32 sensor or Modbus library); learn to READ C++, never write it, by mapping each feature to Rust: class → struct + impl, template → generics, destructor → `Drop`, `const T&` → `&T`, smart pointers → `Box`/`Rc`, exceptions → `Result` | `m11-cpp-port`: port its core to Rust | the C++ library's output on the same inputs |
 
 ### Module 1 — `m1-units`
 
