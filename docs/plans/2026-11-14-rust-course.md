@@ -36,7 +36,12 @@
    learn from than a grade at the end; a judgment call.)* **The tutor shuffles the options so
    the correct letter cannot be guessed from a pattern, and checks the letters afterwards: a
    run of the same correct letter is a defect in the quiz, not a skill.** *(Owner's catch
-   2026-11-19: the first four retake answers were all B; a judgment call.)* **Weak spots are
+   2026-11-19: the first four retake answers were all B; a judgment call.)*
+   **Explain and done-when questions are multiple choice too**, answered by letter in the
+   picker, with wrong options built from real mistakes. *(Owner's instruction 2026-12-05:
+   easier to answer than an open prompt; a judgment call. Short-answer tests aid retention a
+   little more when feedback follows (Kang, McDermott & Roediger 2007), while plausible wrong
+   options keep most of the benefit (Little, Bjork et al. 2012).)* **Weak spots are
    re-asked first.** An idea answered wrongly in a quiz goes into
    the "Weak spots" table and is asked at the start of every session until it is answered
    correctly in two different sessions. *(Judgment call; it applies the spacing rule to what
