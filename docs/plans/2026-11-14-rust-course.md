@@ -294,7 +294,12 @@ when the previous module is reviewed, so the plan follows what you actually lear
    2. ✅ The drill above, `errors1` through `lifetimes3` (2026-12-03).
    3. ✅ The closed-book quiz (2026-12-03, 4 of 5 plus 3 of 3 spaced; missed `Display` vs
       `Debug`, weak spot 10).
-   4. 👈 The `m4-regmap` build (scaffold 2026-12-03).
+   4. ✅ The `m4-regmap` build (2026-12-04): every check passes, clippy clean. Hint ladder:
+      `main`'s checks were revealed on request; `find` used `iter().find` ahead of Module 5.
+      Review found three things, all fixed: fields not trimmed, a decimal-looking address read
+      as hex (now hex only, via `strip_prefix`), two message shapes.
+   5. 👈 Review close: explain what `?` does on `"0xZZ00"` in `parse_line` and why `find`
+      needs `'a`; then the Record row and the Module 5 blueprint. Re-ask weak spot 10 first.
 
 ### Review checklist
 
