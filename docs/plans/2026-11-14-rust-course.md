@@ -76,7 +76,7 @@
 | 3 | 5–6 | ch. 6–8; Rustlings enums, strings, modules, hashmaps, quiz2, options (vecs done early) | `m3-signals`: Modbus function codes as an enum; a deadband filter; latest value per register | fixtures |
 | 4 | 7–8 | ch. 9–10; Rustlings error_handling, generics, traits, quiz3, lifetimes | `m4-regmap`: parse a register map from CSV | a known map, including bad rows |
 | 5 | 9–10 | ch. 11, 13; Rustlings tests, iterators | `m5-summary`: min/max/avg/last/count over a window | hand-computed |
-| 6 | 11–12 | ch. 12 (the CLI project); Rustlings conversions, macros, clippy | `m6-contrast`: a Rust port of a WCAG contrast checker | the original Python tool, run on the same public SVGs |
+| 6 | 11–12 | ch. 12 (the CLI project); Rustlings conversions, macros, clippy; MQTT basics (topics and wildcards, QoS 0 and 1, retained messages, last will) | `m6-publish`: take a broker address and device id on the command line, turn `m5-summary`'s window stats into MQTT messages (one topic per register, a JSON payload with value, unit and time) and publish them to a local Mosquitto | `mosquitto_sub -v` on the same topics prints exactly the hand-computed messages |
 | 7 | 13–14 | ch. 15–16; Rustlings smart_pointers, threads; the Tokio tutorial | `m7-poller`: fake sensor every second → channel → deadband → summary | a deterministic fake sensor |
 | 8 | 15–16 | `tokio-modbus` docs | `m8-modbus-tcp`: read and decode registers from a Modbus TCP simulator | the simulator's configured values |
 | 9 | 17+ | The Embedded Rust Book (QEMU chapter first) | switch Module 8 to RTU over RS-485 on a real controller | the controller's own display |
