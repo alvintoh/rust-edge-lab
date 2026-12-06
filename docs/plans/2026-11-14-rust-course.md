@@ -281,6 +281,62 @@ a fixture here; confirm each against the manual before Module 9 relies on them.
 rows each produce their own error with the right line number, and you can explain what `?`
 does and why `find` needs `'a`.
 
+### Module 5 — `m5-summary`
+
+**Drill, in this order** (Rustlings, run from `rustlings/`); the tutor names the Book section
+as each group starts:
+
+| # | Group | Book |
+|---|---|---|
+| 1 | `tests1-3` | 11.1 |
+| 2 | `iterators1-5` | 13.1–13.2 |
+
+**Quiz first** (about 5, one at a time, after the drill, multiple choice): what
+`#[cfg(test)]` and `#[test]` do; `assert_eq!` vs `assert!`; `iter()` vs `into_iter()` (borrow
+vs take); a closure `|x| ...` and what it captures; why `.map(...)` alone does nothing until
+`collect` or `sum` (iterators are lazy). Plus 3 spaced from Modules 1–4, after the open weak
+spots.
+
+**Build:** `cargo new m5-summary` at the repo root; the tutor scaffolds and explains each item.
+A summary turns many readings into a few numbers a dashboard shows: a gateway samples a
+register every second and reports min, max, average and last value per minute. This module's
+checks are real tests, not `assert_eq!` in `main`: `cargo test -p m5-summary`.
+
+Functions to create (bodies are yours):
+
+    #[derive(Debug, PartialEq)]
+    struct Summary { count: usize, min: f64, max: f64, avg: f64, last: f64 }
+    fn summarize(values: &[f64]) -> Option<Summary>             // None for an empty slice
+    fn summarize_windows(values: &[f64], size: usize) -> Vec<Summary>   // one per window, via `chunks`
+    #[cfg(test)] mod tests { ... }                               // one #[test] per check below
+
+Hand-computed case, the fixture (battery voltage, one reading per second):
+
+    [12.0, 12.4, 12.8, 13.6, 12.5]
+
+- whole slice: count 5, min 12.0, max 13.6, last 12.5, avg 12.66. The sum prints as
+  `63.300000000000004`, so compare `avg` within a tolerance (`(a - b).abs() < 1e-9`), not with
+  `==`.
+- windows of 2: `[12.0, 12.4]` min 12.0 max 12.4 avg 12.2 last 12.4; `[12.8, 13.6]` min 12.8
+  max 13.6 avg 13.2 last 13.6; `[12.5]` all 12.5.
+- `summarize(&[])` is `None`.
+
+`values.iter().max()` does not compile on `f64` (`E0277: the trait bound f64: Ord is not
+satisfied`); that error is part of the lesson.
+
+**Decisions left to you:**
+1. An empty window: `None`, or a `Summary` of zeros? What would a dashboard show for each?
+2. The last window is short (`[12.5]`): keep it, or drop it as incomplete?
+3. `f64` has no `Ord`, so `max` needs a `fold` with `f64::max`. What should a `NaN` reading
+   do to the result?
+4. `count` is `usize`, and there is no `f64::from(usize)`. Why is `count as f64` acceptable
+   here when Module 4 preferred `f64::from`?
+5. Each test must be able to fail: break one line of `summarize` and name which test goes red.
+
+**Done when:** `cargo test -p m5-summary` passes every test, breaking `summarize` on purpose
+turns at least one test red, clippy is clean, and you can answer (multiple choice) why `max`
+needs a `fold` on `f64` and what `iter()` vs `into_iter()` changes.
+
 ### Later modules
 
 Each later module's drill, quiz topics, blueprint, decisions and done-when are written here
@@ -305,7 +361,11 @@ when the previous module is reviewed, so the plan follows what you actually lear
       as hex (now hex only, via `strip_prefix`), two message shapes.
    5. ✅ Review close (2026-12-05): explain 1.5/2 on `?` and `find`'s `'a`; weak spot 10
       re-asked and kept open; Record row filled.
-   6. 👈 Write the Module 5 blueprint.
+   6. ✅ Module 5 blueprint written (2026-12-07).
+5. Module 5:
+   1. 👈 The drill above, `tests1` through `iterators5`.
+   2. ⏳ The closed-book quiz.
+   3. ⏳ The `m5-summary` build and review.
 
 ### Review checklist
 
