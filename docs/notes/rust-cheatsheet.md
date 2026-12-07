@@ -144,6 +144,24 @@ My own notes from the course, checked by running them on Rust 1.100.0.
      `Z` is not a hex digit (only 0-9, A-F). That error says WHAT went wrong, not WHERE, so
      `parse_address` replaces it with its own `BadAddress { line_nr, text }`.
   `.parse::<u16>()` is always base 10.
+- `1 << n` is 2 to the power of n. `<<` is a LEFT SHIFT: it moves every bit n places left and
+  fills the right with 0s. In binary each place is worth 2× the one to its right, so one shift
+  doubles the number, and n shifts of 1 give 2ⁿ (real output, from `tests2`):
+
+  | Code | Value | Binary |
+  |---|---|---|
+  | `1 << 0` | 1 | `0b000000001` |
+  | `1 << 1` | 2 | `0b000000010` |
+  | `1 << 3` | 8 | `0b000001000` |
+  | `1 << 8` | 256 | `0b100000000` |
+
+  - `1 << 0` is 1, not 0: zero shifts leave the 1 where it is (2⁰ = 1).
+  - `x << n` is x × 2ⁿ for any x: `3 << 2` = 3 × 4 = 12. `>>` shifts right and halves,
+    dropping the remainder: `13 >> 1` = 6.
+  - Why it matters for Modbus: `m2-registers` joins two 16-bit registers as
+    `high * 65536 + low` (`m2-registers/src/main.rs:43`); 65536 is 2¹⁶, so that is the same
+    as `(high << 16) | low`, the form vendor C code uses. One bit of a status register is
+    tested with `value & (1 << bit) != 0`.
 - Number to TEXT: `{n}` decimal, `{n:#x}` → `0x3100`, `{n:#b}` → `0b11000100000000`.
 - These are Rust standard library (`u16::from_str_radix`), used in `m4-regmap`'s `parse_address`.
 - Where hex shows up in industrial automation: the layers in `/docs/notes/industrial-automation/overview.md`, Modbus bytes and function codes in `/docs/notes/industrial-automation/modbus.md`.
@@ -652,6 +670,99 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `use super::my_module::transformer;`.
 - `use` is not a copy and not a call: it adds a second name for the same item. The standard
   library works the same way: `use std::time::Duration;` brings in `Duration`.
+
+## Tests: `#[cfg(test)]`, `#[test]` and `use super::*`
+
+Tests move checks out of `main`: `cargo test` runs each one on its own and names the one that
+failed, where an `assert_eq!` in `main` stops at the first failure.
+
+```rust
+fn is_positive(n: i64) -> bool { n > 0 }
+
+#[cfg(test)]                 // compile this module only for `cargo test`
+mod tests {
+    use super::*;            // bring in everything from the file above
+
+    #[test]                  // this function is a test
+    fn positive_works() {
+        assert!(is_positive(5));      // true, passes
+        assert!(!is_positive(-3));    // `!` flips false to true, passes
+    }
+}
+```
+
+Why `use super::*` is needed: the test module sits INSIDE the file, and a module sees nothing
+outside it unless it asks.
+
+```
+the file (outer module)
+├─ fn is_positive      ◄── lives here
+└─ mod tests           ◄── cannot see is_positive yet
+     └─ fn positive_works
+```
+
+- `super` = the module one level up (here, the file). `::*` = everything in it (a wildcard).
+- `use super::is_positive;` imports just one item; `use super::*;` is the usual way to start a
+  test module.
+- `assert!(x)` passes when `x` is `true`; `assert_eq!(a, b)` passes when `a == b` and prints
+  both values when it fails.
+- To check something is FALSE, flip it with `!` ("not"): `assert!(!is_even(1))` reads "assert
+  1 is NOT even". `!` runs after the function returns and flips what came back (real output):
+
+  ```
+  is_even(1)  = false
+  !is_even(1) = true     ◄── assert! gets true, passes
+  is_even(2)  = true
+  !is_even(2) = false
+  ```
+
+  Without the `!`, `assert!(is_even(1))` fails with `assertion failed: is_even(1)`: the
+  function was right (1 is odd), the test asked the wrong question.
+
+Testing that code PANICS: use `#[should_panic]`, not `assert!`.
+
+- Why `assert!` cannot: the panic stops the test function on that line, so an `assert!` below
+  it never runs. Only the test runner, outside your function, sees the panic;
+  `#[should_panic]` tells it "a panic means pass this time".
+- `assert!` itself works by panicking when a check fails, so a panic is how every test fails;
+  `#[should_panic]` flips that rule for one test.
+
+```rust
+#[test]
+#[should_panic]                                  // passes on ANY panic
+fn zero_panics() { divisor(0); }
+
+#[test]
+#[should_panic(expected = "must not be zero")]   // passes only if the message contains this
+fn zero_panics_with_message() { divisor(0); }
+```
+
+Real output, with a third test expecting the wrong message:
+
+```
+test tests::zero_panics - should panic ... ok
+test tests::zero_panics_with_message - should panic ... ok
+test tests::wrong_message - should panic ... FAILED
+note: panic did not contain expected string
+ expected substring: "something else"
+```
+
+- Without the marker, a panicking test FAILS; with the marker, a test that does NOT panic
+  fails (`note: test did not panic as expected`).
+- Prefer `expected = "..."`: plain `#[should_panic]` also passes on an unrelated panic (an
+  index out of bounds), so the message proves it panicked for the reason you meant.
+- Code that returns `Result` instead of panicking (Module 4's `parse_map`) is tested with
+  `assert_eq!(..., Err(...))`, no marker needed.
+
+A failing test reports which one and where (real output):
+
+```
+test tests::positive_works ... ok
+test tests::this_one_fails ... FAILED
+panicked at demo_test.rs:19:9:
+assertion failed: is_positive(0)
+test result: FAILED. 1 passed; 1 failed
+```
 
 ## Text: `&str` vs `String`
 
