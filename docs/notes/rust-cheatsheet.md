@@ -560,6 +560,73 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - Read-only work (`find`, `any`, printing) uses `iter()`, so the rows stay yours (`m4-regmap`
   `find`). Moving each item into something new uses `into_iter()`.
 - A `for x in &v` loop is `v.iter()`; a `for x in v` loop is `v.into_iter()`.
+- WHICH ONE INSIDE A FUNCTION depends on who owns the collection, not on being in a function:
+
+  | The collection is | Use | Items | Rustlings example |
+  |---|---|---|---|
+  | a local the function OWNS and won't need again | `into_iter()` | `T` | `iterators3` `numbers` array |
+  | a parameter BORROWED (`&[T]`, `&Vec<T>`, `&HashMap`) | `iter()` (or `.values()`) | `&T` | `iterators2` `words: &[&str]`, `iterators5` `map` |
+
+  `into_iter()` on a borrow can't take the items (you don't own them), so it quietly acts like
+  `iter()` and still gives `&T`. Clippy flags it (`into_iter_on_ref`): "equivalent to `.iter()`
+  and will not consume the `slice`". Write `iter()` there so the code says what happens.
+
+## The pipeline: `iter` → `map` → `collect`
+
+- Read left to right: walk the items → change each one → build a new collection.
+
+  ```rust
+  numbers.into_iter()          // walk: each n is i64
+      .map(|n| divide(n, 27))  // change: each n becomes a Result<i64, DivisionError>
+      .collect()               // build: whatever the RETURN TYPE says
+  ```
+
+- `map` and the other steps are LAZY: nothing runs until something at the end consumes the
+  iterator (`collect`, `sum`, `product`, `count`). A chain with no consumer does nothing.
+- `collect` reads the type it must build from the function's return type (or a `let x: T`), so
+  the `::<...>` turbofish is only needed when there is no type to read. Same items, two shapes:
+
+  | Return type | Result for `27, 297, 38502, 81` | On the first `Err` |
+  |---|---|---|
+  | `Vec<Result<i64, DivisionError>>` | `[Ok(1), Ok(11), Ok(1426), Ok(3)]` | kept, one per item |
+  | `Result<Vec<i64>, DivisionError>` | `Ok([1, 11, 1426, 3])` | stops, returns that `Err` |
+
+  Don't check for errors yourself first and return your own error: `collect` already returns
+  the REAL one (a hardcoded `NotDivisible` hid a `DivideByZero`).
+- End the function on the chain itself; `let result = ...; result` adds nothing.
+- CONSUMERS end the chain and make it run. Real output for `socs = vec![80, 15, 95, 15]`:
+
+  | Call | Gives | Output |
+  |---|---|---|
+  | `socs.iter().count()` | how many items | `4` |
+  | `socs.iter().filter(\|s\| **s == 15).count()` | how many match | `2` |
+  | `socs.iter().sum::<i32>()` | all added | `205` |
+  | `(1..=4).product::<i32>()` | all multiplied | `24` |
+  | `socs.iter().any(\|s\| *s > 90)` | does ANY match? | `true` |
+  | `socs.iter().find(\|s\| **s > 90)` | the FIRST match | `Some(95)` |
+  | `socs.iter().max()` | the largest | `Some(95)` |
+  | `socs.iter().filter(\|s\| **s < 20).collect::<Vec<_>>()` | ALL matches | `[15, 15]` |
+
+  `filter` is not a consumer: like `map` it is a lazy step that keeps only the items passing
+  the test. An empty range's product is 1, so `(1..=0).product()` is `1` and `factorial(0)`
+  needs no special case (`iterators4`); an empty `sum` is 0.
+- `**s` is TWO dereferences, one `*` per `&`. `iter()` items are `&i32`, and `filter`/`find`
+  hand their closure a reference TO the item, so `s` is `&&i32`; `**s` is the plain `i32`.
+  `any` and `map` get the item itself (`&i32`), so one `*`. Leave the stars off and it won't
+  compile: `E0277: can't compare &&{integer} with {integer}`.
+- The stars can move into the PARAMETER instead: a `&` there is a pattern that unwraps one
+  reference, like `Some(x)` unwraps an `Option`. All three count `2` for `socs`:
+
+  | Closure | `s` inside is | Works for `String`? |
+  |---|---|---|
+  | `\|s\| **s == 15` | `&&i32` | yes |
+  | `\|&s\| *s == 15` | `&i32` | yes |
+  | `\|&&s\| s == 15` | `i32`, copied out | no: `E0507: cannot move out of a shared reference` |
+
+  Unwrapping all the way COPIES the value out, which only a `Copy` type (numbers, `bool`, a
+  `#[derive(Copy)]` enum) allows. A METHOD call needs no stars: `n.starts_with('p')` works on
+  `&&String`, because `.method()` follows references for you and `==` does not. Habit: numbers
+  take `|&&s|` or `|s| **s`; everything else takes `|x|` and methods.
 
 ## Generics: one definition, any type
 
