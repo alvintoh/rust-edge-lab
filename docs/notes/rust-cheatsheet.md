@@ -631,6 +631,40 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `Copy` values take `|&&x| x` (or `|&x| *x`); anything else takes `|x|` and methods. Clippy
   enforces none of them: a style choice, not a correctness one.
 
+## `map` vs `flat_map`, `count` vs `sum`
+
+- Real output for two maps of `Progress` (Rustlings `iterators5`), `a = {vars1: Complete,
+  vars2: None}` and `b = {iter1: Complete}`:
+
+  ```
+  map(len)         -> [2, 1]                          one result per map
+  map(values)      -> [[Complete, None], [Complete]]  still one item per map: nested
+  flat_map(values) -> [Complete, None, Complete]      every map's items in one stream
+  count (items)    -> 3
+  sum of [2, 1]    -> 3
+  count Complete   -> 2
+  ```
+
+- `map` turns each item into ONE new item, so 2 maps in gives 2 things out. `flat_map` turns
+  each item into SEVERAL and pours them all into one stream: use it when each item holds a list
+  (a map's values, a line's fields) and you want to work on all of them together.
+- `count` counts HOW MANY items there are and ignores their values; `sum` ADDS the values. For
+  `readings = [12, 0, 7]`: `count()` is `3`, `sum()` is `19`. An empty `count` or `sum` is `0`.
+- `count` always gives a `usize`. `sum` can make any number type, so it needs one from
+  somewhere: the return type (`-> usize`), a `let s: i32 = ...`, or `.sum::<i32>()`. With none:
+  `E0283: type annotations needed`.
+- Two ways to count across several maps, same answer:
+
+  ```rust
+  collection.iter().flat_map(|m| m.values()).filter(|&&p| p == value).count()  // one stream
+  collection.iter().map(|m| count_iterator(m, value)).sum()                   // reuse + add
+  ```
+
+  The second reuses the one-map function, so the match rule lives in one place (DRY).
+- `flat_map` does NOT build one merged map: it is a lazy stream of the values, no keys, nothing
+  stored. Speed is the same: 1,000 maps x 1,000 values in a release build took ~4 ms both ways
+  (each won a round; noise). Both visit every value once and allocate nothing. Pick by clarity.
+
 ## Generics: one definition, any type
 
 - `<T>` is a type placeholder; you already use it in `Vec<T>`, `Option<T>`, `Result<T, E>`.
