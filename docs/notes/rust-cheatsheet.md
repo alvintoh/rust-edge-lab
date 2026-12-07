@@ -625,8 +625,11 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 
   Unwrapping all the way COPIES the value out, which only a `Copy` type (numbers, `bool`, a
   `#[derive(Copy)]` enum) allows. A METHOD call needs no stars: `n.starts_with('p')` works on
-  `&&String`, because `.method()` follows references for you and `==` does not. Habit: numbers
-  take `|&&s|` or `|s| **s`; everything else takes `|x|` and methods.
+  `&&String`, because `.method()` follows references for you and `==` does not.
+- Which to write: Rust's own `Iterator::filter` docs call `|x| **x` "possibly confusing" and
+  say "It's common to instead use destructuring on the argument": `|&x| *x` or `|&&x| x`. So
+  `Copy` values take `|&&x| x` (or `|&x| *x`); anything else takes `|x|` and methods. Clippy
+  enforces none of them: a style choice, not a correctness one.
 
 ## Generics: one definition, any type
 
