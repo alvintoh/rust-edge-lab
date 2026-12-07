@@ -363,8 +363,13 @@ when the previous module is reviewed, so the plan follows what you actually lear
       re-asked and kept open; Record row filled.
    6. ✅ Module 5 blueprint written (2026-12-07).
 5. Module 5:
-   1. 👈 The drill above, `tests1` through `iterators5`.
-   2. ⏳ The closed-book quiz.
+   1. ✅ The drill above, `tests1` through `iterators5` (2026-12-07): every body yours, with
+      hints on `iterators3` (`%` not `/` for "divides evenly"; `collect` returns the real
+      `Err`, so no hand-written error check; `into_iter` vs `iter` on an owned array);
+      `iterators5` part 2 went from `flat_map` to `map` + `sum` reusing `count_iterator`.
+      Cheat sheet gained `iter`/`into_iter`, the pipeline, consumers, `**`/`|&&x|`, and
+      `map`/`flat_map`, `count`/`sum`.
+   2. 👈 The closed-book quiz.
    3. ⏳ The `m5-summary` build and review.
 
 ### Review checklist
