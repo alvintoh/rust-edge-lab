@@ -537,6 +537,30 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   otherwise leave. A short form of a `match` with one good arm and one exit.
 - Book ch. 13 and Rustlings `iterators` (Module 5) cover the rest.
 
+## `iter()` vs `into_iter()`: borrow the items or take them
+
+- `iter()` LENDS each item (`&T`); the collection is still yours afterwards. `into_iter()`
+  GIVES each item away (`T`); the collection is used up (except an array of `Copy` numbers,
+  which is copied, so it stays usable).
+
+  ```rust
+  let numbers = [27, 297];
+  let borrowed: Vec<&i32> = numbers.iter().collect();       // [27, 297], items are &i32
+  let owned: Vec<i32> = numbers.into_iter().collect();      // [27, 297], items are i32
+
+  let names = vec![String::from("pv"), String::from("soc")];
+  for n in names.iter() { }       // n: &String, names still usable
+  for n in names.into_iter() { }  // n: String, names is moved
+  println!("{names:?}");          // E0382: borrow of moved value: `names`
+  ```
+
+- Pick by what the next function TAKES. `divide(a: i64, ...)` takes a value, so
+  `numbers.iter().map(|n| divide(n, 27))` fails: `expected i64, found &{integer}` (Rustlings
+  `iterators3`). Use `into_iter()`, or keep `iter()` and copy the value out with `*n`.
+- Read-only work (`find`, `any`, printing) uses `iter()`, so the rows stay yours (`m4-regmap`
+  `find`). Moving each item into something new uses `into_iter()`.
+- A `for x in &v` loop is `v.iter()`; a `for x in v` loop is `v.into_iter()`.
+
 ## Generics: one definition, any type
 
 - `<T>` is a type placeholder; you already use it in `Vec<T>`, `Option<T>`, `Result<T, E>`.
