@@ -581,8 +581,25 @@ My own notes from the course, checked by running them on Rust 1.100.0.
       .collect()               // build: whatever the RETURN TYPE says
   ```
 
-- `map` and the other steps are LAZY: nothing runs until something at the end consumes the
-  iterator (`collect`, `sum`, `product`, `count`). A chain with no consumer does nothing.
+- `map` and the other steps are LAZY: `.map(...)` returns a PLAN (a `Map` value), not
+  numbers. Nothing runs until a CONSUMER asks for items (`collect`, `sum`, `count`, `find`, a
+  `for` loop, or `next()`). A chain with no consumer does nothing, and the compiler warns:
+  `warning: unused Map that must be used`.
+  - Every consumer works by calling `next()`; each `next()` runs the closure ONCE, for ONE
+    item. Items nobody asks for never run.
+  - Items flow through the whole chain one at a time, not one stage at a time. Real output,
+    each closure printing as it runs, `readings = vec![12.0, 12.4, 12.8]`:
+
+    ```
+    let plan = readings.iter().map(...);   →  (prints nothing: only a plan)
+    plan.collect()                         →  map sees 12 / map sees 12.4 / map sees 12.8
+    step.next() then step.next()           →  map sees 12, Some(24.0) / map sees 12.4, Some(24.8)
+    .map(...).filter(...).sum()            →  map 12, filter 24, map 12.4, filter 24.8, ...
+    ```
+
+  - Why: no wasted work (`find` stops at the first match), and no in-between `Vec` between
+    `map` and `filter`. A summary can stream readings one at a time.
+  - Rule: ADAPTERS (`map`, `filter`) build the plan; CONSUMERS run it.
 - `collect` reads the type it must build from the function's return type (or a `let x: T`), so
   the `::<...>` turbofish is only needed when there is no type to read. Same items, two shapes:
 
@@ -818,6 +835,25 @@ mod tests {
     }
 }
 ```
+
+What `#[cfg(test)]` does: `cfg` is CONDITIONAL COMPILATION. The module is compiled only when
+you run `cargo test`; `cargo run` and `cargo build` throw it away before compiling, so the
+shipped program carries no test code and stays smaller.
+
+- It is not "skipped at run time": in a normal build `mod tests` does not exist at all, so
+  `main` calling `tests::helper()` fails to compile (real output):
+  `error[E0433]: cannot find module or crate tests in this scope`.
+- One direction only: tests reach your code through `use super::*`; your code can never reach
+  test code.
+- Everything is IN by default; `#[cfg(test)]` is the opt-OUT. `#[derive(...)]` looks similar
+  (both are `#[...]` attributes) but has nothing to do with inclusion: it writes trait code.
+
+  | Attribute | `cargo run` / `cargo build` | `cargo test` |
+  |---|---|---|
+  | none | compiled | compiled |
+  | `#[cfg(test)]` | left out | compiled |
+  | `#[test]` | (inside `cfg(test)`) | called by the test runner |
+  | `#[derive(Debug)]` | generates `Debug` code | generates `Debug` code |
 
 Why `use super::*` is needed: the test module sits INSIDE the file, and a module sees nothing
 outside it unless it asks.
