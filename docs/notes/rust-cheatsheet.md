@@ -341,6 +341,16 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 
   A slice pattern checks the length and names the items in one step: `[a, b, c] => ...`
   matches exactly 3 (`m4-regmap` `parse_line` matches 4).
+- `*` to take a value OUT of the view, `&` to LEND a value to a function that only reads. Both
+  from Rustlings `try_from_into`:
+
+  | # | Code | Why |
+  |---|---|---|
+  | 1 | `let [r, g, b] = slice else { ... };` then `(*r, *g, *b)` | the slice is a view, so a pattern on it names ARROWS into it: `r` is `&i16` (real: ``expected `()`, found `&i16` ``). `*` follows each arrow to copy the `i16` out, because the tuple version takes values |
+  | 2 | `!(0..=255).contains(&r)` | `contains` only READS the item: `fn contains<U>(&self, item: &U) -> bool`. It asks for a borrow, so pass `&r`. A plain `r` is ``E0308: expected `&_`, found `i16` `` with "help: consider borrowing here" |
+
+  Same rule as `.cloned()`: read the signature of the NEXT function. Takes a value → give a
+  value (`*`). Takes `&` → lend it (`&`).
 
 ## `vec!` and `[ ]`
 
