@@ -310,6 +310,37 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   and not the array's size.
 - `1..4` starts at index 1 and stops before index 4: indexes 1, 2, 3.
 - An end past the array's length panics at runtime: `range end index 9 out of range for slice of length 5`.
+- A slice is a VIEW of BORROWED items: a pointer to the first item plus a count, nothing copied.
+  It is not only for `Vec`; anything stored as one continuous row has slices:
+
+  | # | Owner | Slice of it |
+  |---|---|---|
+  | 1 | an array `[i16; 3]` | `&arr`, `&arr[1..]` |
+  | 2 | a `Vec<f64>` | `&v`, `&v[1..3]` |
+  | 3 | a `String` | `&str` is a slice of text |
+
+- Its main job is a FUNCTION PARAMETER that only reads: `values: &[f64]` accepts an array, a
+  vec, or part of either. Real output, one `show(slice: &[i16])`:
+
+  ```
+  show(&arr)      →  slice [183, 65, 14] has 3 items
+  show(&v[..])    →  slice [183, 65, 14, 99] has 4 items
+  show(&v[1..3])  →  slice [65, 14] has 2 items
+  show(&v[..0])   →  slice [] has 0 items
+  ```
+
+  Take `&[T]` (or `&str`), not `&Vec<T>` (or `&String`). Clippy `ptr_arg`: ``writing `&Vec`
+  instead of `&[_]` involves a new object where a slice will do``.
+- WHERE THE LENGTH LIVES decides who checks it:
+
+  | # | Type | Length known | Wrong length possible? |
+  |---|---|---|---|
+  | 1 | tuple `(i16, i16, i16)` | in the type: always 3 | no, the compiler checks |
+  | 2 | array `[i16; 3]` | in the type: the `3` | no, the compiler checks |
+  | 3 | slice `&[i16]` | in the value, at runtime | yes: YOUR code checks (`BadLen` in Rustlings `try_from_into`) |
+
+  A slice pattern checks the length and names the items in one step: `[a, b, c] => ...`
+  matches exactly 3 (`m4-regmap` `parse_line` matches 4).
 
 ## `vec!` and `[ ]`
 
@@ -1192,6 +1223,28 @@ test result: FAILED. 1 passed; 1 failed
   used up: take it (`close(self)`).
 - The return value never decides this. `from_byte` and `to_byte` both hand back a new value;
   they differ only because `u8` is `Copy` and `FunctionCode` is not.
+- A `&mut self` method with NO `->` changes the value IN PLACE and gives back nothing (`()`,
+  "unit"). `Vec::resize` is `fn resize(&mut self, new_len: usize, value: T)`: the result is
+  left in the variable, not returned. Real output:
+
+  ```
+  let r = vec![1, 2, 3, 4, 5].resize(0, 5);   →  r is ()       (the vec is thrown away)
+  let mut v = vec![1, 2, 3, 4, 5];
+  v.resize(0, 5);                             →  v is []
+  v = vec![1, 2]; v.resize(4, 5);             →  v is [1, 2, 5, 5]   (longer: pads with value)
+  ```
+
+  So call it on a `let mut` variable, then use the variable. Saving the `()` is Clippy's
+  `let_unit_value`: "this let-binding has unit value". To empty a vec, `v.clear()` says it
+  directly; `resize(0, _)` is Clippy's "emptying a vector with `resize`" (Rustlings `clippy3`).
+- Swap two variables with `std::mem::swap(&mut a, &mut b)`: it takes both as `&mut` and
+  exchanges them in place, returning `()`. By hand, the first assignment overwrites a value
+  before it is saved. Real output, `a = 45`, `b = 66`:
+
+  | # | Code | Result |
+  |---|---|---|
+  | 1 | `a = b; b = a;` | `a 66, b 66` (45 is lost; Clippy: "trying to swap") |
+  | 2 | `std::mem::swap(&mut a, &mut b);` | `a 66, b 45` |
 
 ## Formatting and lints
 
