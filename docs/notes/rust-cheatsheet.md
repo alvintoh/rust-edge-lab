@@ -1024,6 +1024,66 @@ assertion failed: is_positive(0)
 test result: FAILED. 1 passed; 1 failed
 ```
 
+## Macros: `macro_rules!` and the `!`
+
+- A macro is code that WRITES code. The compiler replaces each call with the code the macro
+  stands for, then compiles the result. A function runs while the program runs; a macro is
+  expanded before compiling (Book 20.5). That is how `println!` can take any number of values.
+- Define one with `macro_rules!`. Each rule is `(what the call looks like) => { code to put there }`:
+
+  ```rust
+  macro_rules! my_macro {
+      () => {                              // called with nothing inside ( )
+          println!("Check out my macro!"); // ...becomes this line
+      };
+  }
+  ```
+
+- CALL it with `!` after the name: `my_macro!()`. The `!` is how Rust tells a macro call from a
+  function call (`println!`, `vec!`, `assert_eq!`, `todo!` all have it). Without it, Rust looks
+  for a function. Real output, a macro `greet` called as `greet();` (Rustlings `macros1`):
+
+  ```
+  warning: unused macro definition: `greet`
+  error[E0423]: cannot find function `greet` in this scope
+  ```
+
+  Both messages are the same mistake: no function `greet` exists, and the macro was never called.
+  `greet!();` prints `hello from greet`.
+- Must it be defined ABOVE the call? A macro yes, a function no. A `macro_rules!` macro
+  exists only from its definition DOWNWARD (the Rust Reference calls this textual scope), while
+  a `fn` is visible everywhere in its module, above or below. Real output:
+
+  | # | Defined below `main` | Result |
+  |---|---|---|
+  | 1 | `fn greet()` | runs: `fn defined below main: ok` |
+  | 2 | `macro_rules! my_macro` | ``error: cannot find macro `my_macro` in this scope`` (Rustlings `macros2`) |
+
+- A macro's reach also ENDS at the closing `}` of the `mod` it is defined in. `#[macro_use]` on
+  the `mod` line keeps its macros usable AFTER that `}` (Rustlings `macros3`). `pub`/`use` is how
+  functions leave a module; `macro_rules!` macros use this attribute instead. The compiler's own
+  hint names it: `help: have you added the #[macro_use] on the module/import?`
+  - "After" is literal: the top-to-bottom rule still holds. Real output, a macro in a
+    `#[macro_use] mod tools`:
+
+    | # | Call placed | Result |
+    |---|---|---|
+    | 1 | in `main`, BELOW the `mod` | `hello from greet` |
+    | 2 | in a `fn` ABOVE the `mod` | ``error: cannot find macro `greet` in this scope`` |
+
+- A macro can have SEVERAL rules, separated by `;`. Rust uses the FIRST rule whose left side
+  matches the call, like `match` arms. `$val:expr` captures any expression as `$val`
+  (Rustlings `macros4`):
+
+  ```rust
+  macro_rules! my_macro {
+      () => { println!("Check out my macro!"); };            // my_macro!()
+      ($val:expr) => { println!("Look: {}", $val); };        // my_macro!(7777)
+  }
+  ```
+
+  Missing the `;` between rules: ``error: expected `;`, found `(` ``.
+
 ## Text: `&str` vs `String`
 
 - `"text"` is a `&str`: borrowed text in the program (16 bytes: address + length). A `String`

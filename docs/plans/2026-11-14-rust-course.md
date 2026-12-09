@@ -346,7 +346,7 @@ as each group starts:
 |---|---|---|
 | 1 | `macros1-4` | 20.5 |
 | 2 | `clippy1-3` | Appendix D |
-| 3 | `using_as`, `from_into`, `from_str`, `try_from_into`, `as_ref_mut` | 10.2 (traits), std `From`/`FromStr` docs |
+| 3 | `using_as`, `from_into`, `from_str`, `try_from_into` | 10.2 (traits), std `From`/`FromStr` docs |
 | 4 | Book ch. 12 read-through (the `minigrep` CLI), no Rustlings | 12.1–12.6 |
 
 **Quiz first** (about 5, one at a time, after the drill, multiple choice): `From` vs `TryFrom`
@@ -441,7 +441,9 @@ when the previous module is reviewed, so the plan follows what you actually lear
       panics); size 0 kept as a documented panic (`# Panics`).
    4. ✅ Module 6 blueprint written (2026-12-09).
 6. Module 6:
-   1. 👈 The drill above, `macros1` through `as_ref_mut`, then Book ch. 12.
+   1. 👈 The drill above, `macros1` through `try_from_into`, then Book ch. 12. `as_ref_mut`
+      moves to Module 7: it uses `Box` (`as_ref_mut.rs:58`), a smart pointer taught there.
+      Smart pointers and threads come in Module 7 because `m7-poller` needs them.
    2. The closed-book quiz, weak spot 11 first.
    3. Install Mosquitto on each device; the `m6-publish` build and review.
 

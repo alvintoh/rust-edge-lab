@@ -1,6 +1,6 @@
 DON'T EDIT THIS FILE!
 
-tests1
+clippy1
 
 intro1
 intro2
@@ -69,3 +69,7 @@ quiz3
 lifetimes1
 lifetimes2
 lifetimes3
+macros1
+macros2
+macros3
+macros4
