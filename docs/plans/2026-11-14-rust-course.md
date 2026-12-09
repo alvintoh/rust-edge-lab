@@ -42,10 +42,15 @@
    easier to answer than an open prompt; a judgment call. Short-answer tests aid retention a
    little more when feedback follows (Kang, McDermott & Roediger 2007), while plausible wrong
    options keep most of the benefit (Little, Bjork et al. 2012).)* **Weak spots are
-   re-asked first.** An idea answered wrongly in a quiz goes into
+   re-asked first.** ~~An idea answered wrongly in a quiz goes into
    the "Weak spots" table and is asked at the start of every session until it is answered
-   correctly in two different sessions. *(Judgment call; it applies the spacing rule to what
-   you actually missed.)*
+   correctly in two different sessions.~~ *Updated (2026-12-09):* a miss gets the principle
+   explained (with real output and a cheat-sheet entry) and ONE twin question, then the quiz
+   moves on. A weak spot missed in an earlier session is asked once at the next session's
+   start; a right answer closes it, a miss gets one twin and closes it either way. Favour
+   principles over repeated near-identical questions. *(Owner's instruction 2026-12-09: "1
+   more time after i miss it its fine"; trades some spacing benefit for less repetition, a
+   judgment call.)*
 7. **Oracle first:** write the `assert_eq!` before the function body. *(Judgment call.)*
    **The tutor scaffolds each build file:** the signatures, structs and `impl` blocks with
    `todo!()` bodies, a comment on each item carrying its decision and leading question, and
@@ -447,8 +452,14 @@ when the previous module is reviewed, so the plan follows what you actually lear
       array and slice versions call the tuple version. Book ch. 12 still to read. `as_ref_mut`
       moves to Module 7: it uses `Box` (`as_ref_mut.rs:58`), a smart pointer taught there.
       Smart pointers and threads come in Module 7 because `m7-poller` needs them.
-   2. 👈 Book ch. 12 read-through, then the closed-book quiz, weak spot 11 first.
-   3. Install Mosquitto on each device; the `m6-publish` build and review.
+   2. ✅ Book ch. 12 read (2026-12-09), then the closed-book quiz (2026-12-09): 0 of 3 first
+      answers, 3 of 3 twins (weak spot 11 missed again, `try_from` missed as weak spot 12,
+      `parse` missed as weak spot 13). Owner stopped the drill after Q3: Q4 (`as` vs
+      `.into()`), Q5 (`env::args` index 0) and Q6 (`lib.rs`) were explained as principles
+      instead, and rule 6 was changed (one twin per miss). The spaced Modules 1–5 questions
+      were skipped. Cheat sheet gained: who sets `cfg(test)`, `TryFrom` vs `as` vs a literal,
+      why `as u8` is `% 256`, debug-panic vs release-wrap on `+`.
+   3. 👈 Install Mosquitto on each device; the `m6-publish` build and review.
 
 ### Review checklist
 
@@ -469,7 +480,9 @@ compiler's surprises are in `docs/notes/rust-cheatsheet.md`, and the work is one
 | 8 | a `match` must cover every case, and a missing arm is a COMPILE error (`E0004`), not a runtime panic; a guard (`if n > 100`) does not count towards coverage | 2026-11-24, Module 3 quiz Q2: chose "panics at runtime" for a `match` on `Option<u16>` with no arm for `Some(1..)`; then right on a twin (`enum Mode` with no arm for `Off`) | closed 2026-11-24 |
 | 9 | `HashMap::get` (and `Vec::pop`) ALWAYS return an `Option`; `{:?}` shows `Some(...)` and `{}` does not compile (`E0277`) | 2026-11-24, Module 3 quiz Q4: chose `2 12.5` (the bare value); then right on a twin (`println!("{}", m.get("a"))` is `E0277`) | closed 2026-11-24 |
 | 10 | `{}` needs `Display`, written by hand (`impl fmt::Display for T`; there is no `#[derive(Display)]`); `{:?}` needs `Debug`, from `#[derive(Debug)]`; having one does not give the other (`E0277: doesn't implement Debug`) | 2026-12-03, Module 4 quiz Q4: chose "compile error on `{e}`, Display must be derived" for an enum with `impl Display` and no `Debug`; then right on a twin (a `#[derive(Debug)]` struct printed with `{}` is `E0277`); 2026-12-05 said "it needs Debug" (right reason) but picked "error on `{a}`" for an `Alarm` with only `impl Display` printed with `{a}` then `{a:?}` (the error is on `{a:?}`), then right on a twin (`#[derive(Debug)]` added prints the text, then `LowSoc`); 2026-12-07 picked "can't have both a derived `Debug` and a hand-written `Display`" for a `Reading` with both (answer: `12.6 V`, then `Reading { volts: 12.6 }`), then right on a twin (`Alarm` with only `Display` printed `{a}`, `Limit` with only `Debug` printed `{l:?}`); 2026-12-08 right first time (a `#[derive(Debug)]` enum printed `{m:?} / {m}`: error on `{m}`, "there is no derive Display") | closed 2026-12-08 |
-| 11 | `#[cfg(test)]` is conditional compilation: `mod tests` exists only under `cargo test`; in `cargo run`/`cargo build` it is not compiled at all, so `main` calling `tests::helper()` is `E0433` (not "skipped at run time"); no attribute = always compiled | 2026-12-08, Module 5 quiz Q5: picked "prints helper ran"; then right on a twin (`cargo run` prints `8`, no test runs) | open: re-ask next session; one clean first answer closes it |
+| 11 | `#[cfg(test)]` is conditional compilation: `mod tests` exists only under `cargo test`; in `cargo run`/`cargo build` it is not compiled at all, so `main` calling `tests::helper()` is `E0433` (not "skipped at run time"); no attribute = always compiled | 2026-12-08, Module 5 quiz Q5: picked "prints helper ran"; then right on a twin (`cargo run` prints `8`, no test runs); 2026-12-09 Module 6 quiz Q1: picked "prints 12.6" for a plain `#[cfg(test)] fn scale` called from `main` (answer: `E0425`, "configured out"); then right on a twin (`cargo test` passes); cheat sheet now says the command's `--test` flag decides | open: ask once next session |
+| 12 | `TryFrom`/`try_from` is a RUN-TIME check returning `Result`: `u8::try_from(300u16)` compiles and gives `Err(TryFromIntError(PosOverflow))`; only a LITERAL (`let d: u8 = 300;`) is a compile error; `as` wraps silently (`44`) | 2026-12-09, Module 6 quiz Q2: picked "does not compile"; then right on a twin (`try_from(1000)` → `too big for u8`, `as` → `232`) | open: ask once next session |
+| 13 | `.parse::<T>()` always returns `Result<T, E>`, never the bare value; the turbofish (or a typed `let`) says which `T`; out of range is `Err(... PosOverflow)`, not a wrap | 2026-12-09, Module 6 quiz Q3: picked `502 70000`; then right on a twin (`503 Err(ParseIntError { kind: InvalidDigit })`) | open: ask once next session |
 
 Retake 2026-11-19: 6 of 6. The first four questions all had B as the correct letter (a quiz
 defect, since fixed); each idea also has a correct answer on an unbiased question.

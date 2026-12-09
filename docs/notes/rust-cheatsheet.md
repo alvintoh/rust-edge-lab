@@ -78,6 +78,29 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `f64::from` exists only where every value fits (`u16` → `f64` yes, `u64` → `f64` no), so if
   `raw` later became a `u64` the build stops and points at it; `as` would silently round. Use
   `as` only where you WANT a lossy or wrapping cast and say so in a comment.
+- Narrow with `TryFrom`/`.try_into()`: a RUN-TIME check that returns a `Result`. The program
+  compiles; a value that does not fit comes back as `Err` for you to handle, with no crash.
+  The compiler only rejects a value it can SEE (a literal). Three ways to put 300 in a `u8`
+  (range `0..=255`), real output:
+
+  | Code | When it is checked | Result |
+  |---|---|---|
+  | `let d: u8 = 300;` | compile time (a literal) | `error: literal out of range for u8` |
+  | `u8::try_from(300u16)` | run time | `Err(TryFromIntError(PosOverflow))` |
+  | `300u16 as u8` | never | `44` (wraps: 300 − 256), silently |
+
+  Why 256 and not 255: a `u8` has 256 DIFFERENT values (`0..=255`), so it counts like an
+  odometer with 256 positions: 255, then back to 0. `as u8` keeps the remainder after
+  dividing by 256 (`n % 256`), i.e. take 256 off as many times as needed. Real output:
+  `256 → 0`, `257 → 1`, `300 → 44`, `512 → 0`, `1000 → 232` (1000 − 3×256).
+  This `% 256` rule is for `as` ONLY. Arithmetic that overflows (`x + 1` with `x: u8 = 255`)
+  PANICS in a debug build (`cargo run`: `attempt to add with overflow`) and wraps to `0` only in
+  a release build (`cargo run --release`), real output. Want wrapping on purpose? Say so:
+  `x.wrapping_add(1)`; want to catch it? `x.checked_add(1)` returns an `Option`.
+
+  `From` is only written where the conversion CANNOT fail (`u8` → `u16`), so it returns the
+  bare value; `TryFrom` is for one that CAN fail (`u16` → `u8`), so it returns `Result`. Handle
+  it like any `Result`: `match u8::try_from(raw) { Ok(v) => ..., Err(_) => ... }`, or `?`.
 - Hardware rule (edge work): smaller is NOT automatically better; the right width is what the
   hardware or the value really is. MATCH THE HARDWARE at the boundary (a register is
   `u16`/`i16`, a byte off RS-485 is `u8`, a 32-bit value across two registers is `u32`/`i32`),
@@ -980,6 +1003,23 @@ shipped program carries no test code and stays smaller.
 - It is not "skipped at run time": in a normal build `mod tests` does not exist at all, so
   `main` calling `tests::helper()` fails to compile (real output):
   `error[E0433]: cannot find module or crate tests in this scope`.
+- Who decides: the COMMAND, through a compiler flag, before your code is read. `cargo test`
+  calls `rustc ... --test`, which makes `cfg(test)` TRUE; `cargo build` and `cargo run` leave
+  the flag out, so it is FALSE (seen with `cargo test -v` vs `cargo build -v`). `#[test]` does
+  not switch it on: it only marks a function for the test runner to call.
+
+  | Command | flag passed to `rustc` | `cfg(test)` |
+  |---|---|---|
+  | `cargo test` | `--test` | true |
+  | `cargo build` / `cargo run` | none | false |
+
+- It works on ANY item, not only `mod tests`: a function, a `use`, a `const`. A plain
+  `#[cfg(test)] fn scale` called from `main` fails `cargo run` (real output):
+  `error[E0425]: cannot find function scale in this scope` with the note
+  `found an item that was configured out`. Rule: if anything outside the tests calls it, it
+  gets no `#[cfg(test)]`.
+- `cargo test` compiles `main` too, but swaps in the test runner as the entry point, so `main`
+  never runs and prints nothing.
 - One direction only: tests reach your code through `use super::*`; your code can never reach
   test code.
 - Everything is IN by default; `#[cfg(test)]` is the opt-OUT. `#[derive(...)]` looks similar
