@@ -85,6 +85,22 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   `i32`), and WIDEN FOR MATH (`u32`/`i64`, or `f64` once scaled), because sums of `u16`s
   overflow fast (`combine_registers` widened to `u32`). Smaller saves memory, not speed: a
   32-bit chip (ESP32) works in 32-bit registers natively. (Judgment call, not a cited rule.)
+- **`f64` has no `Ord`, so `.max()`, `.min()` and `.sort()` won't compile on floats**
+  (`E0277: f64: Ord is not satisfied`). `f64` follows the IEEE 754 float standard, which
+  includes a special error value, NaN ("not a number", e.g. `0.0 / 0.0`). Comparing NaN with
+  anything, even itself, is `false`. `Ord` promises that EVERY pair of values can be ordered,
+  and NaN breaks that promise, so floats only get `PartialOrd`, where a comparison can come
+  back with no answer:
+
+  | Expression | Result |
+  |---|---|
+  | `nan == nan` | `false` |
+  | `nan < 1.0`, `nan > 1.0` | `false`, `false` |
+  | `nan.partial_cmp(&1.0)` | `None` (no answer) |
+  | `1.0_f64.partial_cmp(&2.0)` | `Some(Less)` |
+
+  The fix is to fold with the float's own method: `v.iter().copied().fold(f64::NEG_INFINITY, f64::max)`
+  (`m5-summary` `summarize`). `f64::max` skips a NaN rather than failing.
 
 ## Number bases: decimal, hex, binary
 
@@ -230,7 +246,31 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 
 - A `///` opens with a one-sentence summary of what the item does, then details, then
   sections where they apply: `# Examples`, `# Panics`, `# Errors` (rustdoc book; Rust API
-  Guidelines). Questions and to-do notes go in `//`, never `///`.
+  Guidelines). Questions and to-do notes go in `//`, never `///`. The shape, from
+  `m5-summary` `summarize_windows`:
+
+  ```rust
+  /// Summarizes each run of `size` readings in order; the last window may be shorter.
+  ///
+  /// # Panics
+  ///
+  /// Panics if `size` is zero.
+  fn summarize_windows(values: &[f64], size: usize) -> Vec<Summary> {
+  ```
+
+  - The FIRST line is the summary: `cargo doc` shows it in lists and the editor shows it on
+    hover, so a placeholder there shows up everywhere.
+  - A bare `///` is a blank line. It separates paragraphs, so put one after the summary and
+    on each side of a `# Heading`.
+  - Which sections to add:
+
+    | Section | Add it when | Example |
+    |---|---|---|
+    | `# Panics` | some input crashes it | `chunks(0)`, a divisor of 0 |
+    | `# Errors` | it returns `Result`: list each `Err` and when | `m4-regmap` `parse_line` |
+    | `# Examples` | for public library code; a fenced example there runs as a test (a doctest) in a library crate | not in our binary crates |
+
+  - Wrap code names in backticks (`` `size` ``) so the docs show them as code.
 - An "oracle" is a testing word, not a Rust one: the source of the expected answer, worked
   out without the code under test (by hand, a device display, another program). In
   `assert_eq!(f(1, 0), 65536)` the `65536` is the oracle.
@@ -305,6 +345,30 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - `let b = a;` MOVES an owned value such as a `String` or `Vec`: `a` is dead afterwards
   (`E0382`, `borrow of moved value`). Numbers, bools and chars are copied instead, so both
   names stay usable; an owned value needs `.clone()` to be copied.
+- `&` = a REFERENCE: a pointer (an arrow) to a value someone else owns, which the compiler
+  guarantees still points at something valid. `*` FOLLOWS the arrow to the value. In a type,
+  `&f64` is "an arrow to an `f64`"; on a value, `*r` is "the `f64` it points at".
+- Read a method's RETURN TYPE to know what you get back. `slice::last` is
+  `pub fn last(&self) -> Option<&T>`: it borrows the list (`&self`) and returns maybe an arrow
+  to one item. Peel each layer off:
+
+  | # | Return type has | Remove it with |
+  |---|---|---|
+  | 1 | `Option<...>` | `unwrap`, `?`, `match`, let-else |
+  | 2 | `&T` | `*`, `.copied()`, or a `&x` pattern |
+  | 3 | plain `T` | nothing: use it |
+
+  `*values.last().unwrap()` peels both, and the `*` applies to the WHOLE chain (methods run
+  first, like `*(values.last().unwrap())`). Real output for `values = [12.0, 12.4, 12.5]`:
+
+  ```
+  values.last()             →  Some(12.5)   Option<&f64>
+  values.last().unwrap()    →  12.5         &f64   (panics on an empty list:
+  *values.last().unwrap()   →  12.5         f64     "called Option::unwrap() on a None value")
+  ```
+
+  `{:?}` prints `&12.5` and `12.5` the same way, so the TYPE, not the printout, tells them
+  apart. Hover the method in Zed or read doc.rust-lang.org to see it.
 
 ## No classes: data and functions live apart
 
@@ -535,6 +599,20 @@ My own notes from the course, checked by running them on Rust 1.100.0.
   both exits stay identical.
 - `let Some(x) = expr else { return ...; };` (let-else): keep going with `x` when it matches,
   otherwise leave. A short form of a `match` with one good arm and one exit.
+- Pass a FUNCTION'S NAME where a closure would only forward its arguments:
+  `.filter_map(summarize)`, not `.filter_map(|chunk| summarize(chunk))`. Clippy flags the
+  closure as `redundant_closure` (`m5-summary` `summarize_windows`).
+  - It works when the function takes the SAME NUMBER and types of arguments the step passes,
+    not "only one parameter". `map`/`filter_map` pass 1 item; `fold` passes 2 (so far, item),
+    so a 2-parameter function fits `fold`. Real output, `v = [2.0, 4.0]`:
+
+    | Call | Function takes | Result |
+    |---|---|---|
+    | `.map(halve)` | 1 (`x`) | `[1.0, 2.0]` |
+    | `.fold(1.0, scale)` | 2 (`x`, `by`) | `8` |
+    | `.map(scale)` | 2 | `E0593: function is expected to take 1 argument, but it takes 2 arguments` |
+
+  - Keep the closure when it does something extra: `|w| summarize(&w[1..])`.
 - Book ch. 13 and Rustlings `iterators` (Module 5) cover the rest.
 
 ## `iter()` vs `into_iter()`: borrow the items or take them
@@ -557,6 +635,24 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - Pick by what the next function TAKES. `divide(a: i64, ...)` takes a value, so
   `numbers.iter().map(|n| divide(n, 27))` fails: `expected i64, found &{integer}` (Rustlings
   `iterators3`). Use `into_iter()`, or keep `iter()` and copy the value out with `*n`.
+- `.cloned()` / `.copied()` sit between a BORROW and a function that wants VALUES. `iter()`
+  hands out arrows (`&f64`); `f64::min` is `fn min(self, other: f64)`, plain numbers only. So
+  `.cloned()` reads each arrow and passes on a COPY of the number. The collection is never
+  changed: `iter()` only reads, `.cloned()` only copies out (`m5-summary` `summarize`).
+
+  ```
+  values.iter()                     →  &12.0  &12.4  &12.8   arrows into the list
+         .cloned()                  →   12.0   12.4   12.8   copies of the numbers
+         .fold(f64::INFINITY, f64::min)  →  12.0
+  ```
+
+  Without it (real output): `E0631: type mismatch in function arguments`, `expected function
+  signature fn(_, &_) -> _`, `found fn(_, _) -> _` (fold passes an arrow, `min` takes numbers).
+  - It is about the TYPE the next function takes, not about protecting the original.
+  - `sum()` needs no copy step: it accepts `&f64` directly. Check what the next function takes.
+  - `.copied()` = `.cloned()` for `Copy` types (numbers, `bool`); `.copied()` says "cheap copy".
+    `.cloned()` also works on `String`, where it is a real allocation. Same as writing
+    `|m, v| m.min(*v)` yourself.
 - Read-only work (`find`, `any`, printing) uses `iter()`, so the rows stay yours (`m4-regmap`
   `find`). Moving each item into something new uses `into_iter()`.
 - A `for x in &v` loop is `v.iter()`; a `for x in v` loop is `v.into_iter()`.
