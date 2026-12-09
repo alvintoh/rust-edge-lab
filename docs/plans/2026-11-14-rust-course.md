@@ -337,6 +337,70 @@ satisfied`); that error is part of the lesson.
 turns at least one test red, clippy is clean, and you can answer (multiple choice) why `max`
 needs a `fold` on `f64` and what `iter()` vs `into_iter()` changes.
 
+### Module 6 — `m6-publish`
+
+**Drill, in this order** (Rustlings, run from `rustlings/`); the tutor names the Book section
+as each group starts:
+
+| # | Group | Book |
+|---|---|---|
+| 1 | `macros1-4` | 20.5 |
+| 2 | `clippy1-3` | Appendix D |
+| 3 | `using_as`, `from_into`, `from_str`, `try_from_into`, `as_ref_mut` | 10.2 (traits), std `From`/`FromStr` docs |
+| 4 | Book ch. 12 read-through (the `minigrep` CLI), no Rustlings | 12.1–12.6 |
+
+**Quiz first** (about 5, one at a time, after the drill, multiple choice): `From` vs `TryFrom`
+(which can fail); what `.parse::<u16>()` returns and why it needs a type; `as` vs `.into()`;
+reading `std::env::args()` (index 0 is the program name); why ch. 12 moves logic from
+`main.rs` into `lib.rs`. Plus 3 spaced from Modules 1–5, after weak spot 11 (`#[cfg(test)]`).
+
+**MQTT basics** (tutor explains before the build, with a live `mosquitto_sub`): a broker
+routes messages by TOPIC (`edge/gw1/battery_v`); `+` matches one level and `#` the rest; QoS 0
+(at most once) vs 1 (at least once, may repeat); a retained message is the last value a new
+subscriber gets at once; a last will is what the broker publishes if the device drops.
+
+**Build:** `cargo new m6-publish` at the repo root. A gateway publishes each register's window
+summary to a broker, where a dashboard subscribes. Run:
+`cargo run -p m6-publish -- localhost:1883 gw1`. Needs a local Mosquitto (`brew install
+mosquitto` on the Mac, `apt install mosquitto mosquitto-clients` in WSL) and the `rumqttc`
+crate (0.25 as of 2026-12-09); the tutor checks its sync `Client` API against docs.rs when
+that item starts.
+
+Functions to create (bodies are yours):
+
+    struct Config { host: String, port: u16, device: String }
+    impl Config {
+        fn build(args: impl Iterator<Item = String>) -> Result<Config, String>  // Book 12.3 shape
+    }
+    fn topic(device: &str, register: &str) -> String                // "edge/gw1/battery_v"
+    fn payload(s: &Summary, unit: &str, time: u64) -> String        // the JSON below, by format!
+    fn publish(config: &Config, messages: &[(String, String)])       // the only part that talks to the network
+    #[cfg(test)] mod tests { ... }                                  // build, topic, payload; not publish
+
+Hand-computed case: device `gw1`, register `battery_v`, unit `V`, time `1765238400`, the
+Module 5 fixture `[12.0, 12.4, 12.8, 13.6, 12.5]` as one window:
+
+    topic:   edge/gw1/battery_v
+    payload: {"count":5,"min":12,"max":13.6,"avg":12.66,"last":12.5,"unit":"V","time":1765238400}
+
+`{}` prints `12.0_f64` as `12`; that is valid JSON, and part of the lesson. `Config::build`
+cases: `["prog", "localhost:1883", "gw1"]` is `Ok` with port 1883; a missing device is `Err`;
+`"localhost:99999"` is `Err` (does not fit a `u16`).
+
+**Decisions left to you:**
+1. Reuse `Summary` from `m5-summary`: give `m5-summary` a `lib.rs` (ch. 12's own move, and
+   `Summary`'s fields become `pub`), or copy the struct into `m6-publish`?
+2. JSON by hand with `format!`, or the `serde_json` crate? What breaks first by hand (a unit
+   containing `"`)?
+3. QoS 0 or 1 for a reading sent every minute? Retained or not?
+4. `time` passed in as a parameter (testable) or read from the clock inside `payload`?
+5. Each test must be able to fail: break one line of `payload` and name which test goes red.
+
+**Done when:** `cargo test -p m6-publish` passes every test, clippy is clean,
+`mosquitto_sub -v -t 'edge/#'` prints exactly the hand-computed topic and payload while
+`cargo run` publishes, and you can answer (multiple choice) why `publish` is kept out of the
+tests and what a retained message changes for a new subscriber.
+
 ### Later modules
 
 Each later module's drill, quiz topics, blueprint, decisions and done-when are written here
@@ -375,7 +439,11 @@ when the previous module is reviewed, so the plan follows what you actually lear
    3. ✅ The `m5-summary` build and review (2026-12-09): 3 tests, clippy and fmt clean;
       review 3 of 3 (`f64` lacks `Ord` because of NaN, `into_iter` moves, `chunks(0)`
       panics); size 0 kept as a documented panic (`# Panics`).
-   4. 👈 Write the Module 6 blueprint.
+   4. ✅ Module 6 blueprint written (2026-12-09).
+6. Module 6:
+   1. 👈 The drill above, `macros1` through `as_ref_mut`, then Book ch. 12.
+   2. The closed-book quiz, weak spot 11 first.
+   3. Install Mosquitto on each device; the `m6-publish` build and review.
 
 ### Review checklist
 
