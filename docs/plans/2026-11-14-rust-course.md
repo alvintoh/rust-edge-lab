@@ -459,7 +459,7 @@ when the previous module is reviewed, so the plan follows what you actually lear
       instead, and rule 6 was changed (one twin per miss). The spaced Modules 1–5 questions
       were skipped. Cheat sheet gained: who sets `cfg(test)`, `TryFrom` vs `as` vs a literal,
       why `as u8` is `% 256`, debug-panic vs release-wrap on `+`.
-   3. 👈 Install Mosquitto on each device (WSL done 2026-12-09: 2.0.22, localhost:1883, MQTT basics shown live; Mac still to do); the `m6-publish` build and review.
+   3. 👈 Install Mosquitto on each device (WSL done 2026-12-09: 2.0.22, localhost:1883, MQTT basics shown live; Mac done 2026-12-11: 2.1.4 via Homebrew, run by hand with `mosquitto -v`, local only); the `m6-publish` build and review.
 
 ### Review checklist
 
