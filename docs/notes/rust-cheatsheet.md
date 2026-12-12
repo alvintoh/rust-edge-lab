@@ -950,6 +950,26 @@ My own notes from the course, checked by running them on Rust 1.100.0.
 - Everything in a `mod` is private by default. `pub` makes one item visible from outside;
   calling a private one fails with `E0603: function ... is private`. Code in the same module
   can always use its private items. Only add `pub` to what the outside needs.
+- A struct's fields are private ONE BY ONE: `pub struct` lets other crates name the type, and
+  each field needs its own `pub` to be read or written from outside.
+
+  ```rust
+  pub struct Reading {
+      pub value: f64, // other crates may read and write it
+      count: usize,   // only this crate may touch it
+  }
+  ```
+
+  | # | In another crate | Result |
+  |---|---|---|
+  | 1 | `r.value = 13.0;` | OK |
+  | 2 | `r.count()` (a `pub fn` that returns `self.count`) | OK, read-only |
+  | 3 | `r.count = 99;` | `E0616: field count of struct Reading is private` |
+  | 4 | `Reading { value: 1.0, count: 5 }` | `E0451: field count of struct Reading is private` |
+
+  A private field protects a rule (like `String`'s bytes staying valid UTF-8); a plain data
+  struct such as `Summary` makes every field `pub`. The other way round fails too: a `pub fn`
+  returning a private struct gives `type Summary is more private than the item summarize`.
 - A nested module must be `pub` too, or its path is blocked (`E0603: module solar is private`).
 - `use` brings a path into scope so you write the short name: `use power::battery::percent;`
   then `percent()` instead of `power::battery::percent()`.
